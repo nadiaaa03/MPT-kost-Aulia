@@ -1,10 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import db from "@/lib/db";
 import { wajibRoleAktif, tanggalWIB } from "@/lib/auth";
 
 // GET /api/owner/monitoring — khusus pemilik kost.
 export async function GET(request) {
   try {
+    // Mencegah Next.js melakukan prerender
+    // sebelum membaca header autentikasi pengguna.
+    await connection();
+
     const auth = await wajibRoleAktif(request, ["pemilik"]);
     if (auth.error) return auth.error;
 
