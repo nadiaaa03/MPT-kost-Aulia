@@ -104,12 +104,19 @@ export async function POST(request) {
 
     const extension = ALLOWED_TYPES.get(file.type);
     const safeName = `bukti-${idTagihan}-${randomBytes(8).toString("hex")}${extension}`;
-    const blob = await put(safeName, file, {
-      access: "public",
-      contentType: file.type,
-      addRandomSuffix: true,
-    });
-    uploadedUrl = blob.url;
+    const uploadDir = path.join(
+      process.cwd(),
+      "public",
+      "uploads",
+      "bukti"
+    );
+
+await writeFile(
+  path.join(uploadDir, safeFileName),
+  buffer
+);
+
+const fileUrl = `/uploads/bukti/${safeFileName}`;
 
     await connection.beginTransaction();
     transaction = true;

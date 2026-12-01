@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import db from "@/lib/db";
 import { wajibRole } from "@/lib/auth";
 
@@ -22,6 +22,7 @@ function hitungJatuhTempoBerikutnya(tanggalMasukRaw, now = new Date()) {
 }
 
 export async function GET(request) {
+  await connection();
   const { user, error } = wajibRole(request, ["penghuni"]);
   if (error) return error;
 
