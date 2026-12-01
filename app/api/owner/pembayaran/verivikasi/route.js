@@ -95,8 +95,10 @@ export async function POST(request) {
 
       await connection.query(
         `UPDATE tagihan
-         SET status_tagihan = 'belum_bayar'
-         WHERE id_tagihan = ?`,
+        SET
+         status_tagihan = 'lunas',
+         tanggal_lunas = NOW()
+        WHERE id_tagihan = ?`,
         [pembayaran.id_tagihan]
       );
 

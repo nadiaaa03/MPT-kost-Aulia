@@ -236,24 +236,40 @@ function formatTanggal(value) {
   });
 }
 
+
 async function ambilJson(url) {
   const response = await fetch(url, {
     cache: "no-store",
     credentials: "same-origin",
   });
 
-  const result = await response.json().catch(() => ({}));
+  const raw = await response.text();
 
-  if (!response.ok) {
+  let result = {};
+
+  try {
+    result = raw ? JSON.parse(raw) : {};
+  } catch {
+    result = { message: raw };
+  }
+
+  if (!response.ok || result.success === false) {
+    console.error("API OWNER ERROR:", {
+      endpoint: url,
+      status: response.status,
+      response: result,
+    });
+
     throw new Error(
-      result.error ||
-      result.message ||
-      `Gagal mengambil data (HTTP ${response.status})`
+      `${url} | HTTP ${response.status} | ${
+        result.error || result.message || "Gagal mengambil data"
+      }`
     );
   }
 
   return result;
 }
+
 
 function salinDataTipe(tipe) {
   return {
@@ -2331,11 +2347,20 @@ export default function OwnerDashboardPage() {
           }}
         >
           <section
-            className={styles.paymentDetailPanel}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="detail-tagihan-title"
+          className={styles.paymentDetailPanel}
+          style={{
+            width: "100%",
+            maxWidth: "760px",
+            maxHeight: "82dvh",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="detail-tagihan-title"
           >
+  
             <header className={styles.paymentDetailHeader}>
               <div>
                 <span className={styles.paymentEyebrow}>RINCIAN PEMBAYARAN</span>
@@ -2372,7 +2397,13 @@ export default function OwnerDashboardPage() {
               </button>
             </header>
 
-            <div className={styles.paymentDetailBody}>
+            <div 
+             className={styles.paymentDetailBody}
+             style={{
+              overflowY: "auto",
+              flex: 1,
+              minHeight: 0,}}
+            >
               <div className={styles.paymentAmountCard}>
                 <span>Total Tagihan</span>
                 <strong>{formatRupiah(selectedBill.nominal)}</strong>
