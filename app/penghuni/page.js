@@ -1,135 +1,320 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Poppins, Caveat } from "next/font/google";
-import Icon from "../icons";
 import styles from "./page.module.css";
 
 const poppins = Poppins({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-poppins",
 });
 
 const caveat = Caveat({
   subsets: ["latin"],
-  weight: ["700"],
-  variable: "--font-caveat",
+  weight: ["600", "700"],
 });
 
 const WA_PEMILIK = "https://wa.me/6281259215140";
 const NO_REKENING = "150265791250";
 
 function formatRupiah(angka) {
-  if (angka === null || angka === undefined || !Number.isFinite(Number(angka))) {
-    return "Rp 0";
-  }
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(Number(angka));
+  if (angka === null || angka === undefined) return "Rp 0";
+  return "Rp " + Number(angka).toLocaleString("id-ID");
 }
 
-function formatTanggalMasuk(tanggal) {
-  if (!tanggal) return "— / — / —";
-  const d = new Date(tanggal);
-  if (Number.isNaN(d.getTime())) return String(tanggal);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yy = String(d.getFullYear()).slice(-2);
+function formatTanggalSlash(tanggalStr) {
+  if (!tanggalStr) return "-";
+  const date = new Date(tanggalStr);
+  if (Number.isNaN(date.getTime())) return "-";
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yy = String(date.getFullYear()).slice(-2);
   return `${dd} / ${mm} / ${yy}`;
 }
 
-export default function PenghuniDashboardPage() {
+function playNotificationChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    if (ctx.state === "suspended") {
+      ctx.resume();
+    }
+
+    const now = ctx.currentTime;
+
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(1046.5, now);
+    gain1.gain.setValueAtTime(0.001, now);
+    gain1.gain.exponentialRampToValueAtTime(0.22, now + 0.03);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.46);
+
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(1318.5, now + 0.16);
+    gain2.gain.setValueAtTime(0.001, now + 0.16);
+    gain2.gain.exponentialRampToValueAtTime(0.24, now + 0.2);
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.start(now + 0.16);
+    osc2.stop(now + 0.76);
+  } catch (e) {
+    console.warn("Audio notifikasi tidak dapat diputar:", e);
+  }
+}
+
+export default function DashboardPenghuniPage() {
   const router = useRouter();
   const fileInputRef = useRef(null);
+  const notifWrapperRef = useRef(null);
+  const sudahBunyiRef = useRef(false);
 
-  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [data, setData] = useState(null);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [copiedRek, setCopiedRek] = useState(false);
 
-  // State interaksi UI
-  const [copied, setCopied] = useState(false);
+  // State Notifikasi & Izin Suara
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifList, setNotifList] = useState([]);
+  const [unreadIds, setUnreadIds] = useState([]);
+  const [permissionBannerOpen, setPermissionBannerOpen] = useState(false);
+  const [soundAllowed, setSoundAllowed] = useState(false);
+
+  // State Upload
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadMsg, setUploadMsg] = useState({ type: "", text: "" });
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [uploadFeedback, setUploadFeedback] = useState({ type: "", text: "" });
 
-  async function muatDashboard() {
+  useEffect(() => {
+    const savedPref = localStorage.getItem("kost_aulia_notif_permission");
+    if (savedPref === "granted") {
+      setSoundAllowed(true);
+      setPermissionBannerOpen(false);
+    } else if (savedPref === "denied") {
+      setSoundAllowed(false);
+      setPermissionBannerOpen(false);
+    } else {
+      setPermissionBannerOpen(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        notifWrapperRef.current &&
+        !notifWrapperRef.current.contains(event.target)
+      ) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const triggerNotifAlert = useCallback((items, allowSound) => {
+    if (!items || items.length === 0) return;
+
+    const readStorage = JSON.parse(
+      localStorage.getItem("kost_aulia_read_notifs") || "[]"
+    );
+    const belumDibaca = items.filter((n) => !readStorage.includes(n.id));
+    setUnreadIds(belumDibaca.map((n) => n.id));
+
+    if (belumDibaca.length > 0 && !sudahBunyiRef.current) {
+      sudahBunyiRef.current = true;
+
+      if (allowSound) {
+        playNotificationChime();
+      }
+
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        const item = belumDibaca[0];
+        new Notification(item.judul, {
+          body: item.pesan,
+          icon: "/image/logo-kost-aulia.png",
+        });
+      }
+    }
+  }, []);
+
+  const fetchDashboard = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
-
       const res = await fetch("/api/penghuni/dashboard", {
-        cache: "no-store",
         credentials: "include",
       });
 
       if (res.status === 401 || res.status === 403) {
-        router.push("/login");
+        router.replace("/login");
         return;
       }
 
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.message || "Gagal memuat data dashboard.");
+        setErrorMsg(json.message || "Gagal memuat data.");
+        return;
       }
 
       setData(json.data);
+      const items = json.data.notifikasi || [];
+      setNotifList(items);
+
+      const savedPref = localStorage.getItem("kost_aulia_notif_permission");
+      triggerNotifAlert(items, savedPref === "granted");
     } catch (err) {
-      console.error("Dashboard penghuni:", err);
-      setError(err.message || "Terjadi kesalahan saat memuat data.");
+      console.error(err);
+      setErrorMsg("Terjadi kesalahan jaringan.");
     } finally {
       setLoading(false);
     }
-  }
+  }, [router, triggerNotifAlert]);
 
   useEffect(() => {
-    muatDashboard();
-  }, []);
+    fetchDashboard();
+  }, [fetchDashboard]);
 
-  async function handleCopyRekening() {
+  const handleIzinkanNotifikasi = async () => {
+    try {
+      if (typeof window !== "undefined" && "Notification" in window) {
+        if (Notification.permission === "default") {
+          await Notification.requestPermission();
+        }
+      }
+
+      playNotificationChime();
+      localStorage.setItem("kost_aulia_notif_permission", "granted");
+      setSoundAllowed(true);
+      setPermissionBannerOpen(false);
+
+      if (
+        unreadIds.length > 0 &&
+        notifList.length > 0 &&
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        const item = notifList[0];
+        new Notification(item.judul, {
+          body: item.pesan,
+          icon: "/image/logo-kost-aulia.png",
+        });
+      }
+    } catch (err) {
+      console.error("Gagal meminta izin notifikasi:", err);
+      setPermissionBannerOpen(false);
+    }
+  };
+
+  const handleTolakNotifikasi = () => {
+    localStorage.setItem("kost_aulia_notif_permission", "denied");
+    setSoundAllowed(false);
+    setPermissionBannerOpen(false);
+  };
+
+  const handleToggleNotif = () => {
+    const nextState = !notifOpen;
+    setNotifOpen(nextState);
+
+    if (nextState) {
+      if (soundAllowed && unreadIds.length > 0) {
+        playNotificationChime();
+      }
+      if (notifList.length > 0) {
+        const allIds = notifList.map((n) => n.id);
+        localStorage.setItem("kost_aulia_read_notifs", JSON.stringify(allIds));
+        setUnreadIds([]);
+      }
+    }
+  };
+
+  const handleCopyRekening = async () => {
     try {
       await navigator.clipboard.writeText(NO_REKENING);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopiedRek(true);
+      setTimeout(() => setCopiedRek(false), 2000);
     } catch {
-      setCopied(false);
+      setCopiedRek(false);
     }
-  }
+  };
 
-  async function prosesUploadFile(file) {
+  const handleLogout = async () => {
+    await fetch("/api/logout", { method: "POST" });
+    router.replace("/login");
+  };
+
+  const handleFileSelect = (file) => {
     if (!file) return;
+    setUploadFeedback({ type: "", text: "" });
 
-    const idTagihan = data?.tagihan?.id_tagihan;
-    if (!idTagihan) {
-      setUploadMsg({
+    const validTypes = [
+      "image/jpeg",
+      "image/jpg",
+      "image/png",
+      "image/webp",
+      "application/pdf",
+    ];
+    if (!validTypes.includes(file.type)) {
+      setUploadFeedback({
         type: "error",
-        text: "Belum ada tagihan aktif untuk diunggah buktinya.",
+        text: "Format file harus JPG, PNG, WEBP, atau PDF.",
       });
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setUploadMsg({
+      setUploadFeedback({
         type: "error",
         text: "Ukuran file maksimal 5 MB.",
       });
       return;
     }
 
+    setSelectedFile(file);
+    if (file.type.startsWith("image/")) {
+      setPreviewUrl(URL.createObjectURL(file));
+    } else {
+      setPreviewUrl(null);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelect(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleUploadSubmit = async () => {
+    if (!selectedFile || !data?.tagihan?.id_tagihan) return;
+
     try {
       setUploading(true);
-      setUploadMsg({ type: "", text: "" });
+      setUploadFeedback({ type: "", text: "" });
 
       const formData = new FormData();
-      formData.append("id_tagihan", String(idTagihan));
-      formData.append("bukti", file);
+      formData.append("bukti", selectedFile);
+      formData.append("id_tagihan", String(data.tagihan.id_tagihan));
 
       const res = await fetch("/api/penghuni/pembayaran", {
         method: "POST",
@@ -139,202 +324,272 @@ export default function PenghuniDashboardPage() {
 
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.message || "Gagal mengunggah bukti transfer.");
+        setUploadFeedback({
+          type: "error",
+          text: json.message || "Gagal mengunggah bukti pembayaran.",
+        });
+        return;
       }
 
-      setUploadMsg({
+      setUploadFeedback({
         type: "success",
-        text: json.message || "Bukti pembayaran berhasil diunggah!",
+        text: json.message,
       });
-
-      await muatDashboard();
+      setSelectedFile(null);
+      setPreviewUrl(null);
+      await fetchDashboard();
     } catch (err) {
-      setUploadMsg({
+      console.error(err);
+      setUploadFeedback({
         type: "error",
-        text: err.message || "Terjadi kesalahan saat mengunggah.",
+        text: "Terjadi kesalahan saat mengunggah bukti.",
       });
     } finally {
       setUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
+  };
+
+  if (loading) {
+    return (
+      <div className={`${styles.loadingWrapper} ${poppins.className}`}>
+        <div className={styles.spinner} />
+        <p>Memuat dashboard penghuni...</p>
+      </div>
+    );
   }
 
-  function handleFileChange(e) {
-    const file = e.target.files?.[0];
-    if (file) prosesUploadFile(file);
+  if (errorMsg || !data) {
+    return (
+      <div className={`${styles.loadingWrapper} ${poppins.className}`}>
+        <p>{errorMsg || "Data tidak tersedia."}</p>
+        <button
+          type="button"
+          className={styles.btnPrimary}
+          onClick={() => router.replace("/login")}
+        >
+          Kembali ke Login
+        </button>
+      </div>
+    );
   }
 
-  function handleDrop(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
+  const { profil, hunian, tagihan } = data;
 
-    const file = e.dataTransfer.files?.[0];
-    if (file) prosesUploadFile(file);
-  }
+  const isLunas = tagihan?.status_tagihan === "lunas";
+  const isMenunggu = tagihan?.status_tagihan === "menunggu_verifikasi";
+  const isDitolak = tagihan?.status_tagihan === "ditolak";
 
-  async function handleLogout() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Abaikan jika endpoint logout belum dibuat, tetap arahkan ke login
-    }
-    document.cookie = "token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;";
-    router.push("/login");
-    router.refresh();
-  }
-
-  const profil = data?.profil;
-  const hunian = data?.hunian;
-  const tagihan = data?.tagihan;
-  const pembayaran = data?.pembayaran;
-
-  // Penentuan status tampilan sesuai Lampiran 1 & 2
-  const isLunas =
-    tagihan?.status_tagihan === "lunas" ||
-    pembayaran?.status_verifikasi === "diterima";
-
-  const isDitolak =
-    !isLunas && pembayaran?.status_verifikasi === "ditolak";
-
-  const isMenunggu =
-    !isLunas &&
-    !isDitolak &&
-    (tagihan?.status_tagihan === "menunggu_verifikasi" ||
-      pembayaran?.status_verifikasi === "menunggu");
-
-  const nominalTagihan =
-    tagihan?.nominal ?? hunian?.harga_sewa ?? hunian?.harga_kamar ?? 1100000;
-
-  let statusVerifikasiText = "Belum Melakukan Pembayaran";
-  let statusVerifikasiClass = styles.statusNeutral;
+  let statusVerifikasiText = "Belum Diverifikasi";
+  let statusVerifikasiClass = styles.verifPending;
 
   if (isLunas) {
     statusVerifikasiText = "Berhasil Diverifikasi";
-    statusVerifikasiClass = styles.statusSuccess;
-  } else if (isDitolak) {
-    statusVerifikasiText = "Gagal Diverifikasi";
-    statusVerifikasiClass = styles.statusDanger;
+    statusVerifikasiClass = styles.verifSuccess;
   } else if (isMenunggu) {
     statusVerifikasiText = "Menunggu Verifikasi";
-    statusVerifikasiClass = styles.statusNeutral;
+    statusVerifikasiClass = styles.verifWaiting;
+  } else if (isDitolak) {
+    statusVerifikasiText = "Gagal Diverifikasi";
+    statusVerifikasiClass = styles.verifFailed;
   }
 
+  const bisaUpload =
+    tagihan &&
+    (tagihan.status_tagihan === "belum_bayar" ||
+      tagihan.status_tagihan === "ditolak");
+
+  const nominalDitampilkan = tagihan
+    ? formatRupiah(tagihan.nominal)
+    : hunian
+    ? formatRupiah(hunian.harga)
+    : "Rp 0";
+
   return (
-    <div className={`${styles.page} ${poppins.variable} ${caveat.variable}`}>
+    <div className={`${styles.page} ${poppins.className}`}>
+      {/* BANNER IZIN NOTIFIKASI & SUARA DI AWAL */}
+      {permissionBannerOpen && (
+        <div className={styles.permissionBanner} role="dialog" aria-live="polite">
+          <div className={styles.permissionContent}>
+            <div className={styles.permissionIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"
+                  stroke="#002446"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M13.73 21a2 2 0 0 1-3.46 0"
+                  stroke="#002446"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <div className={styles.permissionText}>
+              <strong>Aktifkan Pengingat Jatuh Tempo</strong>
+              <p>
+                Izinkan notifikasi dan suara pengingat H-1 sebelum tanggal jatuh
+                tempo sewa kamar Anda?
+              </p>
+            </div>
+          </div>
+          <div className={styles.permissionActions}>
+            <button
+              type="button"
+              className={styles.btnAllow}
+              onClick={handleIzinkanNotifikasi}
+            >
+              Izinkan
+            </button>
+            <button
+              type="button"
+              className={styles.btnDeny}
+              onClick={handleTolakNotifikasi}
+            >
+              Nanti Saja
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* HEADER */}
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href="/penghuni" className={styles.brand} aria-label="Dashboard Penghuni Kost Aulia">
+          <Link href="/" className={styles.logoLink} aria-label="Kost Aulia">
             <Image
               src="/image/logo-kost-aulia.png"
               alt="Logo Kost Aulia"
-              width={137}
-              height={81}
-              className={styles.logo}
+              width={74}
+              height={46}
+              className={styles.logoImage}
               priority
             />
           </Link>
 
-          <nav className={styles.nav}>
-            <a href="#profil-penghuni">Profil</a>
-            <Link href="/ulasan">Ulasan</Link>
+          <nav className={styles.headerNav}>
+            <a href="#profil-penghuni" className={styles.navLink}>
+              Profil
+            </a>
+            <Link href="/#ulasan" className={styles.navLink}>
+              Ulasan
+            </Link>
           </nav>
 
-          <div className={styles.headerActions}>
-            <Link href="/" className={styles.backButton}>
+          <div className={styles.headerRight}>
+            <Link href="/" className={styles.berandaBtn}>
               Kembali ke Beranda Publik
             </Link>
 
-            {/* NOTIFIKASI LONCENG */}
-            <div className={styles.iconDropdownWrap}>
+            {/* IKON BEL + DROPDOWN NOTIFIKASI */}
+            <div className={styles.notifWrapper} ref={notifWrapperRef}>
               <button
                 type="button"
                 className={styles.iconBtn}
-                onClick={() => {
-                  setNotifOpen((prev) => !prev);
-                  setProfileMenuOpen(false);
-                }}
                 aria-label="Notifikasi"
+                aria-expanded={notifOpen}
+                onClick={handleToggleNotif}
               >
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"
+                    stroke="#002446"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M13.73 21a2 2 0 0 1-3.46 0"
+                    stroke="#002446"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </svg>
-                {(isMenunggu || isDitolak) && <span className={styles.notifDot} />}
+                {unreadIds.length > 0 && <span className={styles.notifDot} />}
               </button>
 
               {notifOpen && (
-                <div className={styles.popoverCard}>
-                  <strong>Notifikasi Tagihan</strong>
-                  <p>
-                    {isLunas
-                      ? "Pembayaran sewa bulan ini telah diverifikasi dan lunas."
-                      : isDitolak
-                      ? `Verifikasi gagal${
-                          pembayaran?.catatan_pemilik
-                            ? `: ${pembayaran.catatan_pemilik}`
-                            : ". Silakan unggah ulang bukti transfer yang valid."
-                        }`
-                      : isMenunggu
-                      ? "Bukti pembayaran sedang menunggu verifikasi oleh pemilik kost."
-                      : "Segera lakukan pembayaran sewa dan unggah bukti transfer."}
-                  </p>
+                <div
+                  className={styles.notifDropdown}
+                  role="region"
+                  aria-label="Panel Notifikasi"
+                >
+                  <h2 className={styles.notifHeading}>Notifikasi</h2>
+
+                  {notifList.length > 0 ? (
+                    <div className={styles.notifList}>
+                      {notifList.map((item) => (
+                        <div key={item.id} className={styles.notifCard}>
+                          <div className={styles.notifCardHeader}>
+                            <span className={styles.notifBrandAvatar}>
+                              <Image
+                                src="/image/logo-kost-aulia.png"
+                                alt="Kost Aulia"
+                                width={18}
+                                height={12}
+                                className={styles.notifBrandLogo}
+                              />
+                            </span>
+                            <span className={styles.notifBrandName}>
+                              {item.pengirim}
+                            </span>
+                          </div>
+                          <h3 className={styles.notifCardTitle}>{item.judul}</h3>
+                          <p className={styles.notifCardBody}>{item.pesan}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className={styles.notifEmptyCard}>
+                      <p>Belum ada pengingat tagihan saat ini.</p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* AVATAR PROFIL */}
-            <div className={styles.iconDropdownWrap}>
-              <button
-                type="button"
-                className={styles.avatarBtn}
-                onClick={() => {
-                  setProfileMenuOpen((prev) => !prev);
-                  setNotifOpen(false);
-                }}
-                aria-label="Menu Akun"
+            <button
+              type="button"
+              className={styles.profileBtn}
+              onClick={handleLogout}
+              title="Keluar dari akun"
+              aria-label="Profil dan Logout"
+            >
+              <svg
+                width="36"
+                height="36"
+                viewBox="0 0 36 36"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
               >
-                <Icon name="user" size={20} />
-              </button>
-
-              {profileMenuOpen && (
-                <div className={styles.popoverCard}>
-                  <strong>{profil?.nama || "Penghuni"}</strong>
-                  <span>{profil?.gmail || ""}</span>
-                  <hr />
-                  <button
-                    type="button"
-                    className={styles.logoutBtn}
-                    onClick={handleLogout}
-                  >
-                    Keluar (Logout)
-                  </button>
-                </div>
-              )}
-            </div>
+                <circle cx="18" cy="18" r="18" fill="#002446" />
+                <circle cx="18" cy="13.5" r="5.5" fill="#FFFFFF" />
+                <path
+                  d="M7.5 30.5C9.5 25.5 13.3 23 18 23C22.7 23 26.5 25.5 28.5 30.5"
+                  fill="#FFFFFF"
+                />
+              </svg>
+            </button>
           </div>
         </div>
       </header>
 
-      {/* MAIN SPLIT SECTION */}
-      <main className={styles.mainSplit}>
-        {/* SISI KIRI: GAMBAR & SAPAAN */}
+      {/* SPLIT LAYOUT UTAMA */}
+      <main className={styles.splitWrapper}>
+        {/* SISI KIRI: FOTO KOST & SELAMAT DATANG */}
         <section className={styles.leftHero}>
-          <Image
-            src="/image/kost-tampak-luar.png"
-            alt="Tampak depan Kost Aulia"
-            fill
-            priority
-            sizes="(max-width: 900px) 100vw, 45vw"
-            className={styles.heroBg}
-          />
-          <div className={styles.heroOverlay} />
-
-          <div className={styles.heroTextWrap}>
-            <h1>
+          <div className={styles.leftHeroOverlay} />
+          <div className={styles.leftHeroContent}>
+            <h1 className={caveat.className}>
               Selamat
               <br />
               Datang
@@ -343,100 +598,129 @@ export default function PenghuniDashboardPage() {
           </div>
         </section>
 
-        {/* SISI KANAN: KARTU INFORMASI PENGHUNI */}
-        <section className={styles.rightDashboard}>
-          <div className={styles.decorCircleTop} aria-hidden="true" />
-          <div className={styles.decorCircleBottom} aria-hidden="true" />
+        {/* SISI KANAN: KARTU PROFIL, DETAIL HUNIAN, TAGIHAN, KONTAK */}
+        <section className={styles.rightPanel}>
+          <div className={styles.rightDecorCircle} aria-hidden="true">
+            <span />
+            <span />
+          </div>
 
-          <div className={styles.cardsContainer}>
-            {error && (
-              <div className={styles.errorBanner} role="alert">
-                <span>{error}</span>
-                <button type="button" onClick={muatDashboard}>
-                  Muat Ulang
-                </button>
-              </div>
-            )}
-
-            {/* KARTU 1: NAMA PENGHUNI */}
+          <div className={styles.cardsStack}>
+            {/* 1. KARTU NAMA PENGHUNI */}
             <article id="profil-penghuni" className={styles.card}>
               <div className={styles.profileRow}>
-                <div className={styles.profileAvatar}>
-                  <Icon name="user" size={38} />
+                <div className={styles.avatarCircle}>
+                  {profil.foto_profil ? (
+                    <Image
+                      src={profil.foto_profil}
+                      alt={profil.nama}
+                      fill
+                      className={styles.avatarImage}
+                    />
+                  ) : (
+                    <svg
+                      width="68"
+                      height="68"
+                      viewBox="0 0 68 68"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <circle cx="34" cy="34" r="34" fill="#002446" />
+                      <circle cx="34" cy="25" r="10.5" fill="#FFFFFF" />
+                      <path
+                        d="M14 58C18 48.5 25 43.5 34 43.5C43 43.5 50 48.5 54 58"
+                        fill="#FFFFFF"
+                      />
+                    </svg>
+                  )}
                 </div>
-                <div className={styles.profileInfo}>
-                  <h2>{loading ? "Memuat..." : profil?.nama || "Nama Penghuni"}</h2>
-                  <p>{profil?.gmail || "akunpenghuni@gmail.com"}</p>
-                  <p>{profil?.no_telp || "-"}</p>
+
+                <div className={styles.profileDetails}>
+                  <h2>{profil.nama}</h2>
+                  <p>{profil.gmail}</p>
+                  <p>{profil.no_telp || "-"}</p>
                 </div>
               </div>
             </article>
 
-            {/* KARTU 2: DETAIL HUNIAN */}
+            {/* 2. KARTU DETAIL HUNIAN */}
             <article className={styles.card}>
-              <h3 className={styles.cardTitle}>Detail Hunian</h3>
-              <p className={styles.cardSubtitle}>Jl. Mawar No.14 Bp.Wetan, Gresik</p>
+              <h2 className={styles.cardTitle}>Detail Hunian</h2>
+              <p className={styles.cardAddress}>
+                Jl. Mawar No.14 Bp.Wetan, Gresik
+              </p>
 
               <div className={styles.hunianGrid}>
-                <div className={styles.hunianSubBox}>
-                  <span>Nomor Kamar</span>
-                  <strong>{loading ? "..." : hunian?.nomor_kamar ?? "-"}</strong>
-                </div>
-
-                <div className={styles.hunianSubBox}>
-                  <span>Tanggal Masuk</span>
-                  <strong>
-                    {loading ? "..." : formatTanggalMasuk(hunian?.tanggal_masuk)}
+                <div className={styles.miniBox}>
+                  <span className={styles.miniBoxLabel}>Nomor Kamar</span>
+                  <strong className={styles.miniBoxValue}>
+                    {hunian ? hunian.nomor_kamar : "-"}
                   </strong>
                 </div>
-              </div>
 
-              <div className={styles.hunianPriceBox}>
-                <span>Tarif Sewa</span>
-                <div className={styles.priceLine}>
-                  <strong>
-                    {loading
-                      ? "Memuat..."
-                      : formatRupiah(hunian?.harga_sewa ?? hunian?.harga_kamar)}
+                <div className={styles.miniBox}>
+                  <span className={styles.miniBoxLabel}>Tanggal Masuk</span>
+                  <strong className={styles.miniBoxValue}>
+                    {hunian ? formatTanggalSlash(hunian.tanggal_masuk) : "-"}
                   </strong>
-                  <span>/bulan</span>
+                </div>
+
+                <div className={`${styles.miniBox} ${styles.miniBoxFull}`}>
+                  <span className={styles.miniBoxLabel}>Tarif Sewa</span>
+                  <div className={styles.tarifRow}>
+                    <strong className={styles.miniBoxValue}>
+                      {hunian ? formatRupiah(hunian.harga) : "-"}
+                    </strong>
+                    <span className={styles.tarifUnit}>/bulan</span>
+                  </div>
                 </div>
               </div>
             </article>
 
-            {/* KARTU 3: TAGIHAN (3 VARIASI STATUS) */}
+            {/* 3. KARTU TAGIHAN & STATUS */}
             <article className={styles.card}>
-              <h3 className={styles.cardTitle}>Tagihan</h3>
+              <h2 className={styles.cardTitle}>Tagihan</h2>
 
-              {/* KOTAK STATUS NOMINAL / LUNAS */}
+              {/* BOX STATUS TAGIHAN (MERAH MUDA / HIJAU LUNAS) */}
               <div
                 className={`${styles.tagihanStatusBox} ${
-                  isLunas ? styles.boxLunas : styles.boxBelumLunas
+                  isLunas ? styles.tagihanBoxLunas : styles.tagihanBoxUnpaid
                 }`}
               >
-                <span>Total Tagihan yang belum Dibayar</span>
-                <strong>
-                  {loading
-                    ? "Memuat..."
-                    : isLunas
-                    ? "Tagihan Lunas"
-                    : formatRupiah(nominalTagihan)}
+                <span className={styles.tagihanBoxLabel}>
+                  Total Tagihan yang belum Dibayar
+                </span>
+                <strong
+                  className={
+                    isLunas
+                      ? styles.tagihanAmountLunas
+                      : styles.tagihanAmountUnpaid
+                  }
+                >
+                  {isLunas ? "Tagihan Lunas" : nominalDitampilkan}
                 </strong>
               </div>
 
-              {/* INFORMASI REKENING TRANSFER */}
-              <div className={styles.bankBox}>
-                <p className={styles.bankHeading}>Lakukan Pembayaran Melalui Transfer</p>
-                <div className={styles.bankGrid}>
-                  <span>Nama Bank</span>
-                  <span>: Bank Mandiri</span>
-
-                  <span>Atas Nama</span>
-                  <span>: Bapak Tsabita</span>
-
-                  <span>No. Rekening</span>
-                  <span className={styles.rekeningRow}>
-                    : {NO_REKENING}
+              {/* BOX INFORMASI REKENING TRANSFER */}
+              <div className={styles.transferBox}>
+                <p className={styles.transferHeading}>
+                  Lakukan Pembayaran Melalui Transfer
+                </p>
+                <div className={styles.transferRow}>
+                  <span className={styles.transferLabel}>Nama Bank</span>
+                  <span className={styles.transferColon}>:</span>
+                  <span className={styles.transferVal}>Bank Mandiri</span>
+                </div>
+                <div className={styles.transferRow}>
+                  <span className={styles.transferLabel}>Atas Nama</span>
+                  <span className={styles.transferColon}>:</span>
+                  <span className={styles.transferVal}>Bapak Tsabita</span>
+                </div>
+                <div className={styles.transferRow}>
+                  <span className={styles.transferLabel}>No. Rekening</span>
+                  <span className={styles.transferColon}>:</span>
+                  <span className={styles.transferVal}>
+                    {NO_REKENING}
                     <button
                       type="button"
                       className={styles.copyBtn}
@@ -444,139 +728,196 @@ export default function PenghuniDashboardPage() {
                       title="Salin nomor rekening"
                       aria-label="Salin nomor rekening"
                     >
-                      {copied ? (
-                        <span className={styles.copiedLabel}>Tersalin!</span>
-                      ) : (
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="15"
-                          height="15"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                        </svg>
-                      )}
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <rect x="9" y="9" width="13" height="13" rx="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                      </svg>
                     </button>
+                    {copiedRek && (
+                      <span className={styles.copiedBadge}>Tersalin</span>
+                    )}
                   </span>
                 </div>
               </div>
 
               {/* AREA UPLOAD BUKTI TRANSFER */}
-              <div className={styles.uploadSection}>
+              <div className={styles.uploadBlock}>
                 <p className={styles.uploadTitle}>Sudah Melakukan Pembayaran?</p>
-                <span className={styles.uploadHint}>
+                <p className={styles.uploadSub}>
                   Upload bukti transfer pada kolom dibawah ini
-                </span>
+                </p>
 
-                <div
-                  className={`${styles.dropzoneOuter} ${
-                    dragActive ? styles.dropzoneActive : ""
-                  }`}
-                  onDragEnter={(e) => {
-                    e.preventDefault();
-                    setDragActive(true);
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragActive(true);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    setDragActive(false);
-                  }}
-                  onDrop={handleDrop}
-                  onClick={() => !uploading && fileInputRef.current?.click()}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      fileInputRef.current?.click();
-                    }
-                  }}
-                >
-                  <div className={styles.dropzoneInner}>
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="28"
-                      height="28"
-                      fill="none"
-                      stroke="#1677ff"
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
+                {bisaUpload ? (
+                  <>
+                    <div
+                      className={`${styles.dropzone} ${
+                        dragActive ? styles.dropzoneActive : ""
+                      }`}
+                      onClick={() => fileInputRef.current?.click()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragActive(true);
+                      }}
+                      onDragLeave={() => setDragActive(false)}
+                      onDrop={handleDrop}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          fileInputRef.current?.click();
+                        }
+                      }}
                     >
-                      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
-                      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-                    </svg>
+                      <div className={styles.dropzoneInner}>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.webp,.pdf"
+                          className={styles.hiddenInput}
+                          onChange={(e) =>
+                            handleFileSelect(e.target.files?.[0])
+                          }
+                        />
 
-                    <p className={styles.dropMainText}>
-                      {uploading
-                        ? "Sedang mengunggah bukti..."
-                        : "Click or drag file to this area to upload"}
-                    </p>
-                    <span className={styles.dropSubText}>
-                      Support for a single or bulk upload.
-                    </span>
+                        <svg
+                          width="34"
+                          height="34"
+                          viewBox="0 0 48 48"
+                          fill="none"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <path
+                            d="M11 10H37L42 28V38C42 39.1046 41.1046 40 40 40H8C6.89543 40 6 39.1046 6 38V28L11 10Z"
+                            stroke="#1677FF"
+                            strokeWidth="3"
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d="M6 28H17L19.5 32H28.5L31 28H42"
+                            stroke="#1677FF"
+                            strokeWidth="3"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+
+                        <p className={styles.dropzoneTitle}>
+                          {selectedFile
+                            ? selectedFile.name
+                            : "Click or drag file to this area to upload"}
+                        </p>
+                        <p className={styles.dropzoneSubtitle}>
+                          {selectedFile
+                            ? `${(selectedFile.size / 1024).toFixed(1)} KB — Klik untuk mengganti file`
+                            : "Support for a single or bulk upload."}
+                        </p>
+                      </div>
+                    </div>
+
+                    {previewUrl && (
+                      <div className={styles.previewBox}>
+                        <img
+                          src={previewUrl}
+                          alt="Pratinjau bukti transfer"
+                          className={styles.previewImg}
+                        />
+                      </div>
+                    )}
+
+                    {selectedFile && (
+                      <div className={styles.uploadActionRow}>
+                        <button
+                          type="button"
+                          className={styles.btnPrimary}
+                          disabled={uploading}
+                          onClick={handleUploadSubmit}
+                        >
+                          {uploading
+                            ? "Mengunggah..."
+                            : "Kirim Bukti Pembayaran"}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className={styles.dropzoneDisabled}>
+                    <div className={styles.dropzoneInner}>
+                      <svg
+                        width="34"
+                        height="34"
+                        viewBox="0 0 48 48"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M11 10H37L42 28V38C42 39.1046 41.1046 40 40 40H8C6.89543 40 6 39.1046 6 38V28L11 10Z"
+                          stroke="#1677FF"
+                          strokeWidth="3"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M6 28H17L19.5 32H28.5L31 28H42"
+                          stroke="#1677FF"
+                          strokeWidth="3"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <p className={styles.dropzoneTitle}>
+                        {isLunas
+                          ? "Pembayaran bulan ini sudah lunas"
+                          : isMenunggu
+                          ? "Bukti transfer telah dikirim"
+                          : "Belum ada tagihan aktif"}
+                      </p>
+                      {tagihan?.bukti_pembayaran && (
+                        <a
+                          href={tagihan.bukti_pembayaran}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={styles.viewProofLink}
+                        >
+                          Lihat Bukti Pembayaran
+                        </a>
+                      )}
+                    </div>
                   </div>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
-                    onChange={handleFileChange}
-                    className={styles.hiddenFileInput}
-                    disabled={uploading}
-                  />
-                </div>
-
-                {uploadMsg.text && (
-                  <p
-                    className={
-                      uploadMsg.type === "error"
-                        ? styles.uploadFeedbackError
-                        : styles.uploadFeedbackSuccess
-                    }
-                  >
-                    {uploadMsg.text}
-                  </p>
                 )}
 
-                {pembayaran?.bukti_pembayaran && (
-                  <a
-                    href={pembayaran.bukti_pembayaran}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={styles.lihatBuktiLink}
+                {uploadFeedback.text && (
+                  <p
+                    className={
+                      uploadFeedback.type === "error"
+                        ? styles.feedbackError
+                        : styles.feedbackSuccess
+                    }
                   >
-                    Lihat bukti transfer terakhir ↗
-                  </a>
+                    {uploadFeedback.text}
+                  </p>
                 )}
               </div>
 
               {/* STATUS VERIFIKASI OLEH PEMILIK */}
-              <div className={styles.verifikasiBox}>
-                <span>Status Verifikasi Oleh Pemilik :</span>
-                <strong className={statusVerifikasiClass}>
-                  {loading ? "Memuat..." : statusVerifikasiText}
-                </strong>
-                {isDitolak && pembayaran?.catatan_pemilik && (
-                  <p className={styles.catatanPemilik}>
-                    Catatan: {pembayaran.catatan_pemilik}
-                  </p>
-                )}
+              <div className={styles.verifSection}>
+                <span className={styles.verifLabel}>
+                  Status Verifikasi Oleh Pemilik :
+                </span>
+                <p
+                  className={`${styles.verifValue} ${statusVerifikasiClass}`}
+                >
+                  {statusVerifikasiText}
+                </p>
               </div>
             </article>
 
-            {/* KARTU 4: KONTAK PEMILIK */}
-            <article className={`${styles.card} ${styles.kontakCard}`}>
-              <h3 className={styles.kontakTitle}>Kontak Pemilik</h3>
+            {/* 4. KARTU KONTAK PEMILIK */}
+            <article className={`${styles.card} ${styles.contactCard}`}>
+              <h2 className={styles.contactTitle}>Kontak Pemilik</h2>
               <a
                 href={WA_PEMILIK}
                 target="_blank"
@@ -584,13 +925,23 @@ export default function PenghuniDashboardPage() {
                 className={styles.waButton}
               >
                 <svg
-                  viewBox="0 0 24 24"
                   width="22"
                   height="22"
-                  fill="currentColor"
-                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
                 >
-                  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.83 2.02.9 2.17.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.14-.3.3-.13.59.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.14.27.1 1.7.8 1.99.95.29.14.48.22.55.34.07.12.07.69-.17 1.37Z" />
+                  <path
+                    d="M20.5 11.7a8.7 8.7 0 0 1-12.9 7.6L3 20.5l1.3-4.4a8.7 8.7 0 1 1 16.2-4.4Z"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M8.5 8.2c.2-.4.4-.4.7-.4h.5c.2 0 .4.1.5.4l.7 1.6c.1.2.1.4-.1.6l-.5.6c-.2.2-.2.3-.1.5.5.9 1.2 1.6 2.1 2.1.2.1.4.1.5-.1l.7-.8c.2-.2.4-.2.6-.1l1.6.8c.3.1.4.3.4.5 0 .3-.2 1.1-.7 1.5-.5.4-1.1.6-1.8.5-1-.1-2.2-.7-3.5-1.8-1.1-1-2-2.3-2.2-3.3-.2-.9.1-1.7.6-2.3Z"
+                    fill="currentColor"
+                  />
                 </svg>
                 WhatsApp
               </a>
@@ -603,55 +954,76 @@ export default function PenghuniDashboardPage() {
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
           <div className={styles.footerBrand}>
-            <Link href="/penghuni" className={styles.footerLogoCircle}>
-              <Image
-                src="/image/logo-kost-aulia.png"
-                alt="Logo Kost Aulia"
-                width={137}
-                height={81}
-                className={styles.footerLogo}
-              />
-            </Link>
+            <div className={styles.footerLogoCircle}>
+              <Link href="/" aria-label="Beranda Kost Aulia">
+                <Image
+                  src="/image/logo-kost-aulia.png"
+                  alt="Logo Kost Aulia"
+                  width={68}
+                  height={46}
+                  className={styles.footerLogoImg}
+                />
+              </Link>
+            </div>
             <p>
               Kost khusus putri yang terletak di pusat kota Gresik dengan
               fasilitas lengkap, untuk hidup yang lebih tenang.
             </p>
           </div>
 
-          <div className={styles.footerColumn}>
-            <h4>LINK</h4>
+          <div className={styles.footerCol}>
+            <h3>LINK</h3>
             <a href="#profil-penghuni">Profil</a>
-            <Link href="/ulasan">Ulasan</Link>
+            <Link href="/#ulasan">Ulasan</Link>
           </div>
 
-          <div className={styles.footerColumn}>
-            <h4>KONTAK</h4>
+          <div className={styles.footerCol}>
+            <h3>KONTAK</h3>
             <a href={WA_PEMILIK} target="_blank" rel="noreferrer">
               0812 - 5921 - 5140
             </a>
-
-            <div className={styles.socialLinks}>
+            <div className={styles.socialRow}>
               <a
                 href="https://instagram.com/itsaulia.kost"
                 target="_blank"
                 rel="noreferrer"
-                aria-label="Instagram Kost Aulia"
+                aria-label="Instagram"
               >
-                <Icon name="instagram" size={18} />
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <rect x="2" y="2" width="20" height="20" rx="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
+                </svg>
               </a>
               <a
                 href="https://tiktok.com/@auliakost.gresik"
                 target="_blank"
                 rel="noreferrer"
-                aria-label="TikTok Kost Aulia"
+                aria-label="TikTok"
               >
-                <Icon name="tiktok" size={18} />
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+                </svg>
               </a>
             </div>
           </div>
 
-          <div className={styles.footerColumn}>
-            <h4>LOKASI</h4>
+          <div className={styles.footerCol}>
+            <h3>LOKASI</h3>
             <p>
               Jl. Mawar No.14
               <br />

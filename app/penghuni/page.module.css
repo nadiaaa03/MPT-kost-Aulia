@@ -1,640 +1,589 @@
 .page {
-  --navy: #002446;
-  --cream: #f8f1ea;
-  --card-bg: #f6efe8;
-  --sub-box: #f5e6d7;
-  --tan-bg: #c4a486;
-  --brown: #994619;
   min-height: 100vh;
+  background: #f6eade;
+  color: #002446;
   display: flex;
   flex-direction: column;
-  background: var(--cream);
-  color: var(--navy);
-  font-family: var(--font-poppins), Arial, sans-serif;
 }
 
-.page * {
-  box-sizing: border-box;
+/* =========================================
+   LOADING & ERROR
+========================================= */
+.loadingWrapper {
+  min-height: 100vh;
+  background: #f6eade;
+  color: #002446;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
 }
 
-.page a {
-  text-decoration: none;
+.spinner {
+  width: 38px;
+  height: 38px;
+  border: 3.5px solid rgba(0, 36, 70, 0.15);
+  border-top-color: #002446;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
 
-/* HEADER */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================
+   HEADER
+========================================= */
 .header {
+  width: 100%;
+  background: #f6eade;
   position: sticky;
   top: 0;
-  z-index: 100;
-  background: #F6EADE;
-  box-shadow: 0 2px 14px rgba(0, 36, 70, 0.06);
+  z-index: 60;
 }
 
 .headerInner {
-  width: min(1200px, calc(100% - 48px));
-  min-height: 82px;
+  max-width: 1280px;
   margin: 0 auto;
+  padding: 16px 48px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 
-.brand {
-  display: flex;
+.logoLink {
+  display: inline-flex;
   align-items: center;
 }
 
-.logo {
-  width: 84px;
-  height: 50px;
+.logoImage {
   object-fit: contain;
 }
 
-.nav {
+.headerNav {
   display: flex;
   align-items: center;
   gap: 44px;
+  margin-left: auto;
+  margin-right: 40px;
 }
 
-.nav a {
-  color: var(--navy);
-  font-size: 13px;
-  font-weight: 700;
-  transition: color 0.2s;
+.navLink {
+  color: #002446;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: opacity 0.2s ease;
 }
 
-.nav a:hover {
-  color: var(--brown);
+.navLink:hover {
+  opacity: 0.7;
 }
 
-.headerActions {
+.headerRight {
   display: flex;
   align-items: center;
   gap: 18px;
 }
 
-.backButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 20px;
-  background: var(--navy);
+.berandaBtn {
+  background: #002446;
   color: #ffffff;
-  border-radius: 9px;
-  font-size: 12px;
+  text-decoration: none;
+  font-size: 13px;
   font-weight: 600;
-  transition: opacity 0.2s;
+  padding: 11px 22px;
+  border-radius: 10px;
+  transition: opacity 0.2s ease;
 }
 
-.backButton:hover {
+.berandaBtn:hover {
   opacity: 0.9;
-}
-
-.iconDropdownWrap {
-  position: relative;
 }
 
 .iconBtn {
   position: relative;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border: none;
   background: transparent;
-  color: var(--navy);
-  cursor: pointer;
-}
-
-.notifDot {
-  position: absolute;
-  top: 7px;
-  right: 8px;
-  width: 8px;
-  height: 8px;
+  border: none;
+  padding: 6px;
   border-radius: 50%;
-  background: #ef292b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.avatarBtn {
-  width: 38px;
-  height: 38px;
+.iconBtn:hover {
+  background: rgba(0, 36, 70, 0.07);
+}
+
+.profileBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =========================================
+   SPLIT LAYOUT (KIRI FOTO, KANAN KARTU)
+========================================= */
+.splitWrapper {
   display: grid;
-  place-items: center;
-  border: none;
-  border-radius: 50%;
-  background: var(--navy);
-  color: #ffffff;
-  cursor: pointer;
-}
-
-.popoverCard {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 10px);
-  width: 250px;
-  padding: 16px;
-  background: #ffffff;
-  border: 1px solid #eaded3;
-  border-radius: 14px;
-  box-shadow: 0 14px 32px rgba(0, 36, 70, 0.14);
-  z-index: 120;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.popoverCard strong {
-  font-size: 13px;
-  color: var(--navy);
-}
-
-.popoverCard p,
-.popoverCard span {
-  margin: 0;
-  font-size: 12px;
-  color: #5d5148;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.popoverCard hr {
-  width: 100%;
-  border: none;
-  border-top: 1px solid #eee4dc;
-  margin: 6px 0;
-}
-
-.logoutBtn {
-  width: 100%;
-  padding: 9px 12px;
-  border: none;
-  border-radius: 8px;
-  background: #fff0ee;
-  color: #b42318;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-/* MAIN SPLIT LAYOUT */
-.mainSplit {
+  grid-template-columns: 44% 56%;
   flex: 1;
-  display: grid;
-  grid-template-columns: 0.92fr 1.08fr;
   min-height: 920px;
 }
 
-/* LEFT HERO */
+/* SISI KIRI */
 .leftHero {
   position: relative;
+  background: url("/image/kost-tampak-dalam.png") center center / cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 48px 32px;
   overflow: hidden;
-  background: #172b3d;
 }
 
-.heroBg {
-  object-fit: cover;
-  object-position: center;
-}
-
-.heroOverlay {
+.leftHeroOverlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(19, 39, 58, 0.56) 0%,
-    rgba(19, 39, 58, 0.68) 100%
-  );
+  background: rgba(16, 40, 68, 0.72);
 }
 
-.heroTextWrap {
+.leftHeroContent {
   position: relative;
   z-index: 2;
   text-align: center;
   color: #ffffff;
-  transform: translateY(-45px);
 }
 
-.heroTextWrap h1 {
+.leftHeroContent h1 {
+  margin: 0 0 12px;
+  font-size: clamp(54px, 5vw, 76px);
+  line-height: 1.02;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.leftHeroContent p {
   margin: 0;
-  font-family: var(--font-caveat), cursive;
-  font-size: clamp(54px, 5.5vw, 76px);
-  font-weight: 700;
-  line-height: 1.05;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+  font-size: 16px;
+  font-weight: 600;
+  color: #f6eade;
 }
 
-.heroTextWrap p {
-  margin: 12px 0 0;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-}
-
-/* RIGHT DASHBOARD PANEL */
-.rightDashboard {
+/* SISI KANAN */
+.rightPanel {
   position: relative;
-  background: linear-gradient(160deg, #cfb399 0%, #b79475 100%);
-  padding: 44px 36px 56px;
+  background: #b59b84;
+  padding: 48px 44px 64px;
   display: flex;
   justify-content: center;
   overflow: hidden;
 }
 
-.decorCircleTop,
-.decorCircleBottom {
+.rightDecorCircle {
   position: absolute;
+  right: -90px;
+  bottom: -90px;
+  width: 340px;
+  height: 340px;
   border-radius: 50%;
-  border: 22px solid rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
   pointer-events: none;
 }
 
-.decorCircleTop {
-  width: 340px;
-  height: 340px;
-  top: -80px;
-  left: -90px;
+.rightDecorCircle span {
+  position: absolute;
+  inset: 38px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
 }
 
-.decorCircleBottom {
-  width: 380px;
-  height: 380px;
-  bottom: -110px;
-  right: -90px;
+.rightDecorCircle span:nth-child(2) {
+  inset: 78px;
 }
 
-.cardsContainer {
+.cardsStack {
   position: relative;
   z-index: 2;
-  width: min(510px, 100%);
+  width: 100%;
+  max-width: 520px;
   display: flex;
   flex-direction: column;
   gap: 22px;
 }
 
-.errorBanner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  background: #ffe4e4;
-  color: #b42318;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.errorBanner button {
-  padding: 6px 12px;
-  border: none;
-  border-radius: 8px;
-  background: var(--navy);
-  color: #ffffff;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-/* KARTU UMUM */
+/* =========================================
+   KARTU UMUM SISI KANAN
+========================================= */
 .card {
-  background: var(--card-bg);
+  background: #f9f3ed;
   border-radius: 20px;
   padding: 26px 28px;
-  box-shadow: 0 10px 28px rgba(0, 20, 40, 0.08);
+  box-shadow: 0 10px 28px rgba(0, 24, 48, 0.12);
 }
 
-/* KARTU PROFIL */
+/* KARTU 1: PROFIL */
 .profileRow {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 20px;
 }
 
-.profileAvatar {
-  width: 72px;
-  height: 72px;
-  flex-shrink: 0;
+.avatarCircle {
+  position: relative;
+  width: 68px;
+  height: 68px;
   border-radius: 50%;
-  background: var(--navy);
-  color: #ffffff;
+  overflow: hidden;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
 }
 
-.profileInfo h2 {
+.avatarImage {
+  object-fit: cover;
+}
+
+.profileDetails h2 {
   margin: 0 0 4px;
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 700;
-  color: var(--navy);
+  color: #002446;
 }
 
-.profileInfo p {
-  margin: 2px 0;
-  font-size: 12px;
-  color: #384757;
+.profileDetails p {
+  margin: 1px 0;
+  font-size: 12.5px;
+  color: #3f4b57;
 }
 
-/* KARTU DETAIL HUNIAN */
+/* KARTU 2: DETAIL HUNIAN */
 .cardTitle {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: var(--navy);
+  color: #002446;
 }
 
-.cardSubtitle {
+.cardAddress {
   margin: 4px 0 18px;
-  font-size: 12px;
-  color: #384757;
+  font-size: 11.5px;
+  color: #5b6875;
 }
 
 .hunianGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-bottom: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.hunianSubBox {
-  background: var(--sub-box);
-  border-radius: 13px;
+.miniBox {
+  background: #f4e6d8;
+  border-radius: 12px;
   padding: 14px 16px;
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.hunianSubBox span {
-  font-size: 11px;
-  color: #384757;
-}
-
-.hunianSubBox strong {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--navy);
-}
-
-.hunianPriceBox {
-  background: var(--sub-box);
-  border-radius: 13px;
-  padding: 14px 18px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 4px;
 }
 
-.hunianPriceBox > span {
-  font-size: 11px;
-  color: #384757;
+.miniBoxFull {
+  grid-column: 1 / -1;
 }
 
-.priceLine {
+.miniBoxLabel {
+  font-size: 11.5px;
+  color: #4f5d6b;
+  font-weight: 500;
+}
+
+.miniBoxValue {
+  font-size: 21px;
+  font-weight: 700;
+  color: #002446;
+}
+
+.tarifRow {
   display: flex;
   align-items: baseline;
-  justify-content: center;
-  gap: 6px;
+  gap: 4px;
 }
 
-.priceLine strong {
-  font-size: 21px;
-  font-weight: 700;
-  color: var(--navy);
+.tarifUnit {
+  font-size: 11.5px;
+  color: #5b6875;
 }
 
-.priceLine span {
-  font-size: 12px;
-  color: #384757;
-}
-
-/* KARTU TAGIHAN */
+/* KARTU 3: TAGIHAN */
 .tagihanStatusBox {
   margin-top: 14px;
-  border-radius: 13px;
-  padding: 15px 18px;
+  border-radius: 12px;
+  padding: 14px 18px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.tagihanStatusBox span {
-  font-size: 11px;
-  color: var(--navy);
+.tagihanBoxUnpaid {
+  background: #ffe6e8;
 }
 
-.tagihanStatusBox strong {
+.tagihanBoxLunas {
+  background: #ccffd8;
+}
+
+.tagihanBoxLabel {
+  font-size: 11.5px;
+  color: #2b3440;
+  font-weight: 500;
+}
+
+.tagihanAmountUnpaid {
   font-size: 21px;
   font-weight: 700;
+  color: #e11d2e;
 }
 
-.boxBelumLunas {
-  background: #ffe4e4;
+.tagihanAmountLunas {
+  font-size: 21px;
+  font-weight: 700;
+  color: #166534;
 }
 
-.boxBelumLunas strong {
-  color: #ef292b;
-}
-
-.boxLunas {
-  background: #ccffcf;
-}
-
-.boxLunas strong {
-  color: #216e18;
-}
-
-/* INFO REKENING BANK */
-.bankBox {
+/* BOX TRANSFER */
+.transferBox {
   margin-top: 14px;
-  background: var(--sub-box);
-  border-radius: 13px;
-  padding: 15px 18px;
+  background: #f4e6d8;
+  border-radius: 12px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.bankHeading {
-  margin: 0 0 8px;
+.transferHeading {
+  margin: 0 0 4px;
   font-size: 12px;
-  font-weight: 500;
-  color: var(--navy);
+  font-weight: 600;
+  color: #002446;
 }
 
-.bankGrid {
+.transferRow {
   display: grid;
-  grid-template-columns: 98px 1fr;
-  row-gap: 4px;
+  grid-template-columns: 92px 10px 1fr;
+  align-items: center;
   font-size: 12px;
-  color: var(--navy);
+  color: #1f2937;
 }
 
-.rekeningRow {
+.transferVal {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-weight: 500;
 }
 
 .copyBtn {
-  border: none;
   background: transparent;
-  color: var(--navy);
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  color: #002446;
   display: inline-flex;
   align-items: center;
-  padding: 2px 4px;
-  cursor: pointer;
-  border-radius: 4px;
 }
 
 .copyBtn:hover {
-  background: rgba(0, 36, 70, 0.08);
+  opacity: 0.7;
 }
 
-.copiedLabel {
-  font-size: 11px;
-  font-weight: 700;
-  color: #216e18;
+.copiedBadge {
+  font-size: 10.5px;
+  color: #15803d;
+  font-weight: 600;
 }
 
-/* DROPZONE UPLOAD BUKTI */
-.uploadSection {
+/* UPLOAD BUKTI */
+.uploadBlock {
   margin-top: 20px;
 }
 
 .uploadTitle {
   margin: 0;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--navy);
+  color: #002446;
 }
 
-.uploadHint {
-  display: block;
-  margin: 2px 0 12px;
-  font-size: 10px;
+.uploadSub {
+  margin: 1px 0 10px;
+  font-size: 10.5px;
   font-style: italic;
-  color: #5d5148;
+  color: #5b6875;
 }
 
-.dropzoneOuter {
-  background: var(--sub-box);
-  border-radius: 14px;
-  padding: 12px;
+.dropzone,
+.dropzoneDisabled {
+  background: #f4e6d8;
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.dropzone {
   cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
+  transition: box-shadow 0.2s ease;
 }
 
-.dropzoneOuter:hover,
+.dropzone:hover,
 .dropzoneActive {
-  background: #eedac7;
+  box-shadow: 0 4px 14px rgba(0, 36, 70, 0.1);
 }
 
 .dropzoneInner {
-  border: 1.5px dashed #d3c1b0;
-  border-radius: 10px;
+  border: 1.5px dashed #cbb8a6;
+  border-radius: 9px;
   padding: 22px 16px;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
   gap: 6px;
 }
 
-.dropMainText {
-  margin: 4px 0 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: #2c2c2c;
-}
-
-.dropSubText {
-  font-size: 10px;
-  color: #8c827a;
-}
-
-.hiddenFileInput {
+.hiddenInput {
   display: none;
 }
 
-.uploadFeedbackError {
-  margin: 8px 0 0;
-  font-size: 11px;
-  font-weight: 600;
-  color: #ef292b;
+.dropzoneTitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1f2937;
 }
 
-.uploadFeedbackSuccess {
-  margin: 8px 0 0;
+.dropzoneSubtitle {
+  margin: 0;
   font-size: 11px;
-  font-weight: 600;
-  color: #216e18;
+  color: #6b7280;
 }
 
-.lihatBuktiLink {
-  display: inline-block;
-  margin-top: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--brown);
-  text-decoration: underline !important;
-}
-
-/* STATUS VERIFIKASI */
-.verifikasiBox {
-  margin-top: 18px;
+.previewBox {
+  margin-top: 12px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  justify-content: center;
 }
 
-.verifikasiBox span {
-  font-size: 11px;
-  color: #384757;
+.previewImg {
+  max-width: 240px;
+  max-height: 180px;
+  border-radius: 10px;
+  border: 1px solid #d9c7b6;
+  object-fit: contain;
 }
 
-.verifikasiBox strong {
-  font-size: 18px;
+.uploadActionRow {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btnPrimary {
+  background: #002446;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btnPrimary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.viewProofLink {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #002446;
+  text-decoration: underline;
+}
+
+.feedbackError {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #dc2626;
+}
+
+.feedbackSuccess {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #15803d;
+}
+
+/* STATUS VERIFIKASI OLEH PEMILIK */
+.verifSection {
+  margin-top: 18px;
+}
+
+.verifLabel {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1f2937;
+  margin-bottom: 4px;
+}
+
+.verifValue {
+  margin: 0;
+  font-size: 20px;
   font-weight: 700;
 }
 
-.statusNeutral {
-  color: #4a4542;
+.verifWaiting,
+.verifPending {
+  color: #002446;
 }
 
-.statusSuccess {
-  color: #216e18;
+.verifSuccess {
+  color: #166534;
 }
 
-.statusDanger {
-  color: #ef292b;
+.verifFailed {
+  color: #e11d2e;
 }
 
-.catatanPemilik {
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: #b42318;
-  background: #ffe4e4;
-  padding: 8px 12px;
-  border-radius: 8px;
-}
-
-/* KARTU KONTAK PEMILIK */
-.kontakCard {
+/* KARTU 4: KONTAK PEMILIK */
+.contactCard {
   text-align: center;
-  padding: 22px 28px 26px;
+  padding: 24px 28px;
 }
 
-.kontakTitle {
+.contactTitle {
   margin: 0 0 14px;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
-  color: var(--navy);
+  color: #002446;
 }
 
 .waButton {
@@ -642,171 +591,366 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-width: 220px;
-  min-height: 44px;
-  padding: 0 26px;
-  background: #36c153;
+  min-width: 240px;
+  background: #22c55e;
   color: #ffffff;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 28px;
   border-radius: 999px;
-  font-size: 14px;
-  font-weight: 700;
-  box-shadow: 0 6px 16px rgba(54, 193, 83, 0.28);
-  transition: transform 0.2s, background 0.2s;
+  transition: transform 0.2s ease, filter 0.2s ease;
 }
 
 .waButton:hover {
-  background: #2eb049;
-  transform: translateY(-2px);
+  filter: brightness(0.95);
+  transform: translateY(-1px);
 }
 
-/* FOOTER */
+/* =========================================
+   FOOTER
+========================================= */
 .footer {
-  background: var(--navy);
+  background: #0b2442;
   color: #ffffff;
+  padding: 52px 48px;
 }
 
 .footerInner {
-  width: min(1140px, calc(100% - 64px));
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 56px 0 52px;
   display: grid;
   grid-template-columns: 1.6fr 0.8fr 1fr 1fr;
   gap: 40px;
-  align-items: start;
 }
 
-.footerBrand {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 18px;
+.footerBrand p {
+  margin: 18px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
+  max-width: 270px;
 }
 
 .footerLogoCircle {
-  width: 88px;
-  height: 88px;
+  width: 82px;
+  height: 82px;
   border-radius: 50%;
-  background: #ffffff;
+  background: #f6eade;
   display: grid;
   place-items: center;
 }
 
-.footerLogo {
-  width: 68px;
-  height: 48px;
+.footerLogoImg {
   object-fit: contain;
 }
 
-.footerBrand p {
-  max-width: 300px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.8;
-  color: #e4eaf0;
-}
-
-.footerColumn {
+.footerCol {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 12px;
 }
 
-.footerColumn h4 {
+.footerCol h3 {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: #ffffff;
+  color: #f6eade;
 }
 
-.footerColumn a,
-.footerColumn p {
+.footerCol a,
+.footerCol p {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.75;
-  color: #e4eaf0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #ffffff;
+  text-decoration: none;
 }
 
-.footerColumn a:hover {
-  color: #e9bd9a;
+.footerCol a:hover {
+  opacity: 0.75;
 }
 
-.socialLinks {
+.socialRow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   margin-top: 4px;
 }
 
-.socialLinks a {
+.socialRow a {
   width: 36px;
   height: 36px;
   border-radius: 50%;
   border: 1.5px solid #ffffff;
   display: grid;
   place-items: center;
+}
+
+/* =========================================
+   BANNER PERMINTAAN IZIN NOTIFIKASI & SUARA
+========================================= */
+.permissionBanner {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 200;
+  width: min(440px, calc(100% - 32px));
+  background: #ffffff;
+  border: 1.5px solid #e6d5c5;
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 14px 36px rgba(0, 36, 70, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: slideUpNotif 0.25s ease-out;
+}
+
+.permissionContent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.permissionIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f6eade;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.permissionText strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #002446;
+  margin-bottom: 4px;
+}
+
+.permissionText p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #4f5e6d;
+}
+
+.permissionActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btnAllow {
+  background: #002446;
   color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.socialLinks a:hover {
-  background: rgba(255, 255, 255, 0.14);
+.btnDeny {
+  background: transparent;
+  color: #5f6f7f;
+  border: 1px solid #d5dbe1;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
-/* RESPONSIVE */
+/* =========================================
+   DROPDOWN PANEL NOTIFIKASI
+========================================= */
+.notifWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.notifDot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f5a623;
+  border: 1.5px solid #f6eade;
+}
+
+.notifDropdown {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: -56px;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  min-height: 360px;
+  background: #f6eade;
+  border-radius: 22px;
+  padding: 28px 28px 34px;
+  box-shadow: 0 18px 42px rgba(0, 36, 70, 0.2);
+  border: 1px solid rgba(0, 36, 70, 0.08);
+  z-index: 150;
+  animation: slideDownNotif 0.2s ease-out;
+}
+
+.notifHeading {
+  margin: 0 0 22px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #002446;
+  line-height: 1.2;
+}
+
+.notifList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.notifCard {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 14px rgba(0, 36, 70, 0.05);
+}
+
+.notifCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.notifBrandAvatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #f6eade;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.notifBrandLogo {
+  width: 17px;
+  height: 11px;
+  object-fit: contain;
+}
+
+.notifBrandName {
+  font-size: 12px;
+  font-weight: 500;
+  color: #7b7b7b;
+}
+
+.notifCardTitle {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.notifCardBody {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #2b3440;
+}
+
+.notifEmptyCard {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.notifEmptyCard p {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+@keyframes slideDownNotif {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUpNotif {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
 @media (max-width: 960px) {
-  .mainSplit {
+  .headerInner {
+    padding: 14px 20px;
+  }
+
+  .headerNav {
+    display: none;
+  }
+
+  .splitWrapper {
     grid-template-columns: 1fr;
   }
 
   .leftHero {
-    min-height: 300px;
+    min-height: 280px;
   }
 
-  .heroTextWrap {
-    transform: none;
+  .rightPanel {
+    padding: 32px 20px 48px;
+  }
+
+  .footer {
+    padding: 40px 24px;
   }
 
   .footerInner {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
   }
 }
 
-@media (max-width: 640px) {
-  .headerInner {
-    width: calc(100% - 28px);
-    min-height: 70px;
+@media (max-width: 600px) {
+  .berandaBtn {
+    padding: 9px 14px;
+    font-size: 12px;
   }
 
-  .nav,
-  .backButton {
-    display: none;
-  }
-
-  .rightDashboard {
-    padding: 26px 16px 40px;
-  }
-
-  .card {
-    padding: 20px 18px;
-  }
-
-  .profileRow {
-    gap: 14px;
-  }
-
-  .profileAvatar {
-    width: 58px;
-    height: 58px;
-  }
-
-  .hunianGrid {
-    grid-template-columns: 1fr;
+  .notifDropdown {
+    right: -46px;
+    width: calc(100vw - 28px);
+    min-height: 280px;
+    padding: 22px 18px 26px;
   }
 
   .footerInner {
-    width: calc(100% - 32px);
     grid-template-columns: 1fr;
-    gap: 28px;
   }
 }

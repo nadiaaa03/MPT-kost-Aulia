@@ -5,14 +5,21 @@ import { randomBytes } from "crypto";
 import db from "@/lib/db";
 import { wajibRole } from "@/lib/auth";
 
-const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"];
+const ALLOWED_TYPES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+];
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 export async function POST(request) {
   const { user, error } = wajibRole(request, ["penghuni"]);
   if (error) return error;
 
-  const conn = await db.getConnection();
+  let conn;
+  let inTransaction = false;
 
   try {
     const formData = await request.formData();
@@ -48,6 +55,8 @@ export async function POST(request) {
       );
     }
 
+    conn = await db.getConnection();
+
     // Validasi kepemilikan tagihan oleh penghuni yang sedang login
     const [tagihanRows] = await conn.query(
       `SELECT t.id_tagihan, t.nominal, t.status_tagihan
@@ -74,12 +83,12 @@ export async function POST(request) {
       );
     }
 
-    // Simpan file ke public/uploads/bukti
+    // Simpan file ke public/uploads/bukti dengan nama ringkas (< 40 karakter)
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    const ext = path.extname(file.name) || ".jpg";
-    const safeFileName = `bukti_${idTagihan}_${Date.now()}_${randomBytes(4).toString("hex")}${ext}`;
+    const ext = (path.extname(file.name) || ".jpg").toLowerCase();
+    const safeFileName = `b_${idTagihan}_${randomBytes(4).toString("hex")}${ext}`;
     const uploadDir = path.join(process.cwd(), "public", "uploads", "bukti");
 
     await mkdir(uploadDir, { recursive: true });
@@ -88,12 +97,13 @@ export async function POST(request) {
     const fileUrl = `/uploads/bukti/${safeFileName}`;
 
     await conn.beginTransaction();
+    inTransaction = true;
 
-    // Simpan riwayat pembayaran
+    // Gunakan CURDATE() agar sesuai dengan kolom DATE tanggal_transfer
     await conn.query(
       `INSERT INTO pembayaran
        (id_tagihan, nominal_dibayar, tanggal_transfer, bukti_pembayaran, status_verifikasi)
-       VALUES (?, ?, NOW(), ?, 'menunggu')`,
+       VALUES (?, ?, CURDATE(), ?, 'menunggu')`,
       [idTagihan, tagihan.nominal, fileUrl]
     );
 
@@ -106,6 +116,7 @@ export async function POST(request) {
     );
 
     await conn.commit();
+    inTransaction = false;
 
     return NextResponse.json(
       {
@@ -120,13 +131,24 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (err) {
-    await conn.rollback();
+    if (conn && inTransaction) {
+      try {
+        await conn.rollback();
+      } catch (rbErr) {
+        console.error("ROLLBACK ERROR:", rbErr);
+      }
+    }
     console.error("UPLOAD PEMBAYARAN ERROR:", err);
     return NextResponse.json(
-      { success: false, message: "Gagal mengunggah bukti pembayaran." },
+      {
+        success: false,
+        message: `Gagal mengunggah bukti pembayaran: ${err.sqlMessage || err.message}`,
+      },
       { status: 500 }
     );
   } finally {
-    conn.release();
+    if (conn) {
+      conn.release();
+    }
   }
 }
