@@ -28,8 +28,13 @@ export async function GET(request) {
 
   try {
     const [userRows] = await db.query(
-      `SELECT id_user, nama, gmail, no_telp, foto_profil
-       FROM users WHERE id_user = ? LIMIT 1`,
+      `SELECT id_user, nama,
+      gmail,
+      no_telp,
+      NULL AS foto_profil
+      FROM users
+      WHERE id_user = ?
+      LIMIT 1`,
       [user.id_user]
     );
 
