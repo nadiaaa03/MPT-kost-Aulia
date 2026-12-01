@@ -4,31 +4,20 @@ import { wajibRole } from "@/lib/auth";
 
 function hitungJatuhTempoBerikutnya(tanggalMasukRaw, now = new Date()) {
   if (!tanggalMasukRaw) return null;
-  const masuk = new Date(tanggalMasukRaw);
-  if (Number.isNaN(masuk.getTime())) return null;
+  const dateOnly = String(tanggalMasukRaw).slice(0, 10);
+  const [year, month, day] = dateOnly.split("-").map(Number);
+  if (!year || !month || !day) return null;
 
-  const hariJatuhTempo = masuk.getDate();
   const hariIni = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
   const buatTanggalValid = (tahun, bulan, tanggal) => {
-    const hariTerakhirBulan = new Date(tahun, bulan + 1, 0).getDate();
-    return new Date(tahun, bulan, Math.min(tanggal, hariTerakhirBulan));
+    const lastDay = new Date(tahun, bulan + 1, 0).getDate();
+    return new Date(tahun, bulan, Math.min(tanggal, lastDay));
   };
 
-  let kandidat = buatTanggalValid(
-    hariIni.getFullYear(),
-    hariIni.getMonth(),
-    hariJatuhTempo
-  );
-
+  let kandidat = buatTanggalValid(hariIni.getFullYear(), hariIni.getMonth(), day);
   if (kandidat < hariIni) {
-    kandidat = buatTanggalValid(
-      hariIni.getFullYear(),
-      hariIni.getMonth() + 1,
-      hariJatuhTempo
-    );
+    kandidat = buatTanggalValid(hariIni.getFullYear(), hariIni.getMonth() + 1, day);
   }
-
   return kandidat;
 }
 
@@ -37,9 +26,9 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    // 1. Ambil profil user
     const [userRows] = await db.query(
-      `SELECT * FROM users WHERE id_user = ? LIMIT 1`,
+      `SELECT id_user, nama, gmail, no_telp, foto_profil
+       FROM users WHERE id_user = ? LIMIT 1`,
       [user.id_user]
     );
 
@@ -51,12 +40,10 @@ export async function GET(request) {
     }
 
     const profilUser = userRows[0];
-
-    // 2. Ambil data sewa aktif milik penghuni
     const [sewaRows] = await db.query(
-      `SELECT * FROM sewa_kamar 
-       WHERE id_user = ? AND status_sewa = 'aktif' 
-       ORDER BY tanggal_masuk DESC 
+      `SELECT * FROM sewa_kamar
+       WHERE id_user = ? AND status_sewa = 'aktif'
+       ORDER BY tanggal_masuk DESC
        LIMIT 1`,
       [user.id_user]
     );
@@ -67,7 +54,6 @@ export async function GET(request) {
     const notifikasi = [];
 
     if (sewaAktif) {
-      // 3. Ambil data kamar secara fleksibel menyesuaikan nama kolom FK di sewa_kamar & rooms
       const roomKeyVal =
         sewaAktif.id_room ??
         sewaAktif.id_kamar ??
@@ -77,47 +63,60 @@ export async function GET(request) {
 
       if (roomKeyVal !== null) {
         const [allRooms] = await db.query(`SELECT * FROM rooms`);
-        roomAktif =
-          allRooms.find(
-            (r) =>
-              String(r.id_room) === String(roomKeyVal) ||
-              String(r.id_kamar) === String(roomKeyVal) ||
-              String(r.id) === String(roomKeyVal) ||
-              String(r.nomor_kamar) === String(roomKeyVal)
-          ) || null;
+        roomAktif = allRooms.find((room) =>
+          String(room.id_room) === String(roomKeyVal) ||
+          String(room.id_kamar) === String(roomKeyVal) ||
+          String(room.id) === String(roomKeyVal) ||
+          String(room.nomor_kamar) === String(roomKeyVal)
+        ) || null;
       }
 
-      // 4. Ambil tagihan terbaru dari sewa aktif
-// 4. Ambil tagihan terbaru dari sewa aktif (tanpa subquery di JOIN)
       const [tagihanRows] = await db.query(
-        `SELECT *
-         FROM tagihan
-         WHERE id_sewa = ?
-         ORDER BY tanggal_jatuh_tempo DESC, id_tagihan DESC
+        `SELECT
+           t.*,
+           DATE_FORMAT(t.periode_mulai, '%Y-%m-%d') AS periode_mulai_format,
+           DATE_FORMAT(t.periode_selesai, '%Y-%m-%d') AS periode_selesai_format,
+           DATE_FORMAT(t.tanggal_jatuh_tempo, '%Y-%m-%d') AS tanggal_jatuh_tempo_format
+         FROM tagihan t
+         WHERE t.id_sewa = ?
+         ORDER BY t.tanggal_jatuh_tempo DESC, t.id_tagihan DESC
          LIMIT 1`,
         [sewaAktif.id_sewa]
       );
 
       if (tagihanRows.length > 0) {
         const latestTagihan = tagihanRows[0];
-
         const [pembayaranRows] = await db.query(
-          `SELECT status_verifikasi, bukti_pembayaran
+          `SELECT
+             id_pembayaran,
+             nominal_dibayar,
+             DATE_FORMAT(tanggal_transfer, '%Y-%m-%d') AS tanggal_transfer,
+             status_verifikasi,
+             bukti_pembayaran
            FROM pembayaran
            WHERE id_tagihan = ?
            ORDER BY id_pembayaran DESC
            LIMIT 1`,
           [latestTagihan.id_tagihan]
         );
+        const latestPayment = pembayaranRows[0] || null;
 
         tagihanAktif = {
           ...latestTagihan,
-          status_verifikasi: pembayaranRows[0]?.status_verifikasi || null,
-          bukti_pembayaran: pembayaranRows[0]?.bukti_pembayaran || null,
+          periode_mulai: latestTagihan.periode_mulai_format,
+          periode_selesai: latestTagihan.periode_selesai_format,
+          tanggal_jatuh_tempo: latestTagihan.tanggal_jatuh_tempo_format,
+          nominal: Number(latestTagihan.nominal),
+          id_pembayaran: latestPayment?.id_pembayaran ?? null,
+          nominal_dibayar: latestPayment?.nominal_dibayar == null
+            ? null
+            : Number(latestPayment.nominal_dibayar),
+          tanggal_transfer: latestPayment?.tanggal_transfer ?? null,
+          status_verifikasi: latestPayment?.status_verifikasi ?? null,
+          bukti_pembayaran: latestPayment?.bukti_pembayaran ?? null,
         };
       }
 
-      // 5. Hitung pengingat H-1 jatuh tempo dari tanggal_masuk
       const now = new Date();
       const hariIni = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const besok = new Date(hariIni);
@@ -127,7 +126,6 @@ export async function GET(request) {
         sewaAktif.tanggal_masuk,
         now
       );
-
       const sudahLunas = tagihanAktif?.status_tagihan === "lunas";
 
       if (
@@ -135,21 +133,13 @@ export async function GET(request) {
         jatuhTempoDariMasuk.getTime() === besok.getTime() &&
         !sudahLunas
       ) {
-        const formatTanggalBesok = jatuhTempoDariMasuk.toLocaleDateString(
-          "id-ID",
-          {
-            day: "numeric",
-            month: "long",
-          }
-        );
-
-        const nomorKamarLabel =
-          roomAktif?.nomor_kamar ?? sewaAktif.nomor_kamar ?? "-";
-
+        const formatTanggalBesok = jatuhTempoDariMasuk.toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "long",
+        });
+        const nomorKamarLabel = roomAktif?.nomor_kamar ?? sewaAktif.nomor_kamar ?? "-";
         notifikasi.push({
-          id: `reminder-${sewaAktif.id_sewa}-${jatuhTempoDariMasuk
-            .toISOString()
-            .slice(0, 10)}`,
+          id: `reminder-${sewaAktif.id_sewa}-${jatuhTempoDariMasuk.getFullYear()}-${jatuhTempoDariMasuk.getMonth() + 1}-${jatuhTempoDariMasuk.getDate()}`,
           pengirim: "Kost Aulia",
           judul: "Pengingat Tagihan",
           pesan: `Tagihan Kamar ${nomorKamarLabel} akan jatuh tempo besok, ${formatTanggalBesok}. Jangan lupa cek status pembayarannya!`,
@@ -171,11 +161,11 @@ export async function GET(request) {
         hunian: sewaAktif
           ? {
               id_sewa: sewaAktif.id_sewa,
-              nomor_kamar:
-                roomAktif?.nomor_kamar ?? sewaAktif.nomor_kamar ?? "-",
-              tipe_kamar: roomAktif?.tipe_kamar ?? "standar",
-              harga: roomAktif?.harga ?? tagihanAktif?.nominal ?? 0,
+              nomor_kamar: roomAktif?.nomor_kamar ?? sewaAktif.nomor_kamar ?? "-",
+              tipe_kamar: roomAktif?.tipe_kamar ?? roomAktif?.tipe ?? "standar",
+              harga: Number(roomAktif?.harga ?? tagihanAktif?.nominal ?? 0),
               tanggal_masuk: sewaAktif.tanggal_masuk,
+              tanggal_keluar: sewaAktif.tanggal_keluar,
               status_sewa: sewaAktif.status_sewa,
             }
           : null,

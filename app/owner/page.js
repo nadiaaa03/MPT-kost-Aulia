@@ -224,6 +224,18 @@ function formatRupiah(angka) {
   }).format(Number(angka));
 }
 
+function formatTanggal(value) {
+  if (!value) return "—";
+  const dateOnly = String(value).slice(0, 10);
+  const date = new Date(`${dateOnly}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return dateOnly;
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 async function ambilJson(url) {
   const response = await fetch(url, {
     cache: "no-store",
@@ -310,9 +322,11 @@ export default function OwnerDashboardPage() {
   const [profilOpen, setProfilOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState(null);
 
-  // MODAL TAGIHAN
+  // MODAL TAGIHAN DAN AKSI VERIFIKASI PEMBAYARAN
   const [tagihanOpen, setTagihanOpen] = useState(false);
   const [selectedBill, setSelectedBill] = useState(null);
+  const [paymentActionLoading, setPaymentActionLoading] = useState(false);
+  const [paymentActionMessage, setPaymentActionMessage] = useState("");
 
   // ========================================
   // AMBIL DATA API
@@ -356,6 +370,54 @@ export default function OwnerDashboardPage() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function aksiVerifikasiPembayaran(keputusan) {
+    if (!selectedBill?.id_pembayaran) {
+      setPaymentActionMessage("Data pembayaran tidak ditemukan.");
+      return;
+    }
+
+    if (!["terima", "tolak"].includes(keputusan)) return;
+
+    const konfirmasi =
+      keputusan === "terima"
+        ? "Verifikasi pembayaran ini? Tagihan akan ditandai lunas dan masa sewa diperbarui."
+        : "Tolak bukti pembayaran ini? Penghuni perlu mengunggah bukti baru.";
+
+    if (!window.confirm(konfirmasi)) return;
+
+    setPaymentActionLoading(true);
+    setPaymentActionMessage("");
+
+    try {
+      const response = await fetch("/api/owner/pembayaran/verifikasi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          id_pembayaran: selectedBill.id_pembayaran,
+          keputusan,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok || result.success !== true) {
+        throw new Error(
+          result.message || `Gagal memproses pembayaran (HTTP ${response.status}).`
+        );
+      }
+
+      setSelectedBill(null);
+      setPesan(result.message || "Status pembayaran berhasil diperbarui.");
+      await muatData();
+    } catch (err) {
+      console.error("VERIFIKASI PEMBAYARAN:", err);
+      setPaymentActionMessage(err.message || "Terjadi kesalahan saat memproses pembayaran.");
+    } finally {
+      setPaymentActionLoading(false);
     }
   }
 
@@ -1836,7 +1898,8 @@ export default function OwnerDashboardPage() {
           <section
             style={{
               ...panelStyle,
-              maxWidth: "850px",
+              maxWidth: "680px",
+              maxHeight: "80vh",
             }}
             role="dialog"
             aria-modal="true"
@@ -2254,219 +2317,218 @@ export default function OwnerDashboardPage() {
       )}
 
       {/* =====================================
-          MODAL 4: DETAIL TAGIHAN LANJUTAN
+          MODAL 4: DETAIL DAN VERIFIKASI PEMBAYARAN
       ===================================== */}
 
       {selectedBill !== null && (
         <div
-          style={{
-            ...overlayStyle,
-            zIndex: 1100,
-            background: "rgba(8, 25, 43, .58)",
-          }}
+          className={styles.paymentDetailOverlay}
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
+            if (e.target === e.currentTarget && !paymentActionLoading) {
               setSelectedBill(null);
+              setPaymentActionMessage("");
             }
           }}
         >
           <section
+            className={styles.paymentDetailPanel}
             role="dialog"
             aria-modal="true"
             aria-labelledby="detail-tagihan-title"
-            style={{
-              width: "100%",
-              maxWidth: "430px",
-              background: "#fff",
-              borderRadius: "23px",
-              padding: "27px",
-              boxShadow: "0 25px 70px rgba(0,0,0,.25)",
-              position: "relative",
-            }}
           >
-            <button
-              type="button"
-              onClick={() => setSelectedBill(null)}
-              style={{
-                ...closeStyle,
-                position: "absolute",
-                top: "17px",
-                right: "17px",
-                background: "#eaeaea",
-                width: "36px",
-                height: "36px",
-              }}
-              aria-label="Tutup detail tagihan"
-            >
-              ×
-            </button>
-
-            <span style={eyebrowStyle}>
-              RINCIAN KEUANGAN
-            </span>
-
-            <h2
-              id="detail-tagihan-title"
-              style={{
-                ...titleStyle,
-                marginTop: "10px",
-              }}
-            >
-              Kamar {selectedBill.nomor_kamar}
-            </h2>
-
-            <p
-              style={{
-                color:
-                  selectedBill.status_tagihan === "belum_bayar"
-                    ? "#d52b2b"
-                    : "#a76b13",
-                fontSize: "13px",
-                fontWeight: 700,
-                marginBottom: "20px",
-              }}
-            >
-              {selectedBill.status_tagihan === "belum_bayar"
-                ? "Belum Bayar"
-                : "Menunggu Verifikasi"}
-            </p>
-
-            {/* NOMINAL */}
-
-            <div
-              style={{
-                background: "#f7ebdf",
-                borderRadius: "15px",
-                padding: "20px",
-                marginBottom: "20px",
-              }}
-            >
-              <span
-                style={{
-                  color: "#64748b",
-                  fontSize: "12px",
-                }}
-              >
-                Total Tagihan
-              </span>
-
-              <h2
-                style={{
-                  color: "#d52b2b",
-                  fontSize: "27px",
-                  fontWeight: 800,
-                  margin: "8px 0 0",
-                }}
-              >
-                {formatRupiah(selectedBill.nominal)}
-              </h2>
-            </div>
-
-            {/* INFORMASI PENGHUNI */}
-
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "14px",
-              }}
-            >
-              {[
-                [
-                  "Nama Penghuni",
-                  selectedBill.nama_penghuni,
-                ],
-                [
-                  "Nomor Telepon",
-                  selectedBill.no_telp,
-                ],
-                [
-                  "Email",
-                  selectedBill.gmail,
-                ],
-                [
-                  "Tipe Kamar",
-                  selectedBill.tipe,
-                ],
-                [
-                  "Periode Mulai",
-                  selectedBill.periode_mulai,
-                ],
-                [
-                  "Periode Selesai",
-                  selectedBill.periode_selesai,
-                ],
-                [
-                  "Jatuh Tempo",
-                  selectedBill.tanggal_jatuh_tempo,
-                ],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  style={{
-                    paddingBottom: "11px",
-                    borderBottom: "1px solid #ededed",
-                  }}
+            <header className={styles.paymentDetailHeader}>
+              <div>
+                <span className={styles.paymentEyebrow}>RINCIAN PEMBAYARAN</span>
+                <h2 id="detail-tagihan-title">Kamar {selectedBill.nomor_kamar}</h2>
+                <span
+                  className={`${styles.paymentStatus} ${
+                    selectedBill.status_tagihan === "menunggu_verifikasi"
+                      ? styles.paymentStatusWaiting
+                      : selectedBill.status_verifikasi === "ditolak"
+                      ? styles.paymentStatusRejected
+                      : styles.paymentStatusUnpaid
+                  }`}
                 >
-                  <span
-                    style={{
-                      display: "block",
-                      fontSize: "12px",
-                      color: "#8994a2",
-                      marginBottom: "5px",
-                    }}
-                  >
-                    {label}
-                  </span>
+                  {selectedBill.status_tagihan === "menunggu_verifikasi"
+                    ? "Menunggu Verifikasi"
+                    : selectedBill.status_verifikasi === "ditolak"
+                    ? "Bukti Ditolak · Belum Bayar"
+                    : "Belum Bayar"}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={styles.paymentClose}
+                onClick={() => {
+                  if (!paymentActionLoading) {
+                    setSelectedBill(null);
+                    setPaymentActionMessage("");
+                  }
+                }}
+                aria-label="Tutup detail pembayaran"
+                disabled={paymentActionLoading}
+              >
+                ×
+              </button>
+            </header>
 
-                  <strong
-                    style={{
-                      display: "block",
-                      fontSize: "14px",
-                      color: "#082b50",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    {value || "—"}
+            <div className={styles.paymentDetailBody}>
+              <div className={styles.paymentAmountCard}>
+                <span>Total Tagihan</span>
+                <strong>{formatRupiah(selectedBill.nominal)}</strong>
+              </div>
+
+              <div className={styles.paymentInfoGrid}>
+                <div>
+                  <span>Nama Penghuni</span>
+                  <strong>{selectedBill.nama_penghuni || "—"}</strong>
+                </div>
+                <div>
+                  <span>Nomor Kamar</span>
+                  <strong>{selectedBill.nomor_kamar || "—"}</strong>
+                </div>
+                <div>
+                  <span>Nomor Telepon</span>
+                  <strong>{selectedBill.no_telp || "—"}</strong>
+                </div>
+                <div>
+                  <span>Email</span>
+                  <strong>{selectedBill.gmail || "—"}</strong>
+                </div>
+                <div>
+                  <span>Periode Sewa</span>
+                  <strong>
+                    {formatTanggal(selectedBill.periode_mulai)} – {formatTanggal(selectedBill.periode_selesai)}
                   </strong>
                 </div>
-              ))}
+                <div>
+                  <span>Jatuh Tempo</span>
+                  <strong>{formatTanggal(selectedBill.tanggal_jatuh_tempo)}</strong>
+                </div>
+                <div>
+                  <span>Nominal Ditransfer</span>
+                  <strong>
+                    {selectedBill.nominal_dibayar !== null && selectedBill.nominal_dibayar !== undefined
+                      ? formatRupiah(selectedBill.nominal_dibayar)
+                      : "Belum ada pembayaran"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Tanggal Transfer / Unggah</span>
+                  <strong>{formatTanggal(selectedBill.tanggal_transfer)}</strong>
+                </div>
+              </div>
+
+              <section className={styles.paymentProofSection}>
+                <div className={styles.paymentProofHeading}>
+                  <div>
+                    <h3>Bukti Pembayaran</h3>
+                    <p>Periksa nominal dan tujuan transfer sebelum menerima pembayaran.</p>
+                  </div>
+                  {selectedBill.bukti_pembayaran && (
+                    <a
+                      href={selectedBill.bukti_pembayaran}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.paymentOpenProof}
+                    >
+                      Buka file ↗
+                    </a>
+                  )}
+                </div>
+
+                {selectedBill.bukti_pembayaran ? (
+                  String(selectedBill.bukti_pembayaran).toLowerCase().split("?")[0].endsWith(".pdf") ? (
+                    <iframe
+                      src={selectedBill.bukti_pembayaran}
+                      title="Bukti pembayaran penghuni"
+                      className={styles.paymentProofPdf}
+                    />
+                  ) : (
+                    <a
+                      href={selectedBill.bukti_pembayaran}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.paymentProofImageLink}
+                    >
+                      <img
+                        src={selectedBill.bukti_pembayaran}
+                        alt={`Bukti pembayaran kamar ${selectedBill.nomor_kamar}`}
+                        className={styles.paymentProofImage}
+                      />
+                    </a>
+                  )
+                ) : (
+                  <div className={styles.paymentNoProof}>
+                    Penghuni belum mengunggah bukti pembayaran.
+                  </div>
+                )}
+              </section>
+
+              {selectedBill.status_verifikasi === "ditolak" && (
+                <p className={styles.paymentRejectedNote}>
+                  Bukti pembayaran sebelumnya ditolak. Penghuni dapat mengunggah bukti pembayaran kembali.
+                </p>
+              )}
+
+              {paymentActionMessage && (
+                <p className={styles.paymentActionError} role="alert">
+                  {paymentActionMessage}
+                </p>
+              )}
             </div>
 
-            {selectedBill.no_telp && (
-              <a
-                href={`https://wa.me/${String(
-                  selectedBill.no_telp
-                ).replace(/\D/g, "").replace(/^0/, "62")}`}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  display: "block",
-                  textAlign: "center",
-                  textDecoration: "none",
-                  background: "#e6f7ed",
-                  color: "#138348",
-                  padding: "13px",
-                  borderRadius: "12px",
-                  fontWeight: 700,
-                  marginTop: "20px",
-                }}
-              >
-                Hubungi Penghuni
-              </a>
-            )}
+            <footer className={styles.paymentDetailFooter}>
+              {selectedBill.no_telp && (
+                <a
+                  href={`https://wa.me/${String(selectedBill.no_telp)
+                    .replace(/\D/g, "")
+                    .replace(/^0/, "62")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={styles.paymentWhatsapp}
+                >
+                  Hubungi Penghuni
+                </a>
+              )}
 
-            <button
-              type="button"
-              onClick={() => setSelectedBill(null)}
-              style={{
-                ...primaryButtonStyle,
-                width: "100%",
-                marginTop: "12px",
-              }}
-            >
-              Kembali ke Daftar Tagihan
-            </button>
+              {selectedBill.status_tagihan === "menunggu_verifikasi" &&
+                selectedBill.id_pembayaran &&
+                selectedBill.status_verifikasi === "menunggu" && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.paymentRejectButton}
+                      onClick={() => aksiVerifikasiPembayaran("tolak")}
+                      disabled={paymentActionLoading}
+                    >
+                      {paymentActionLoading ? "Memproses..." : "Tolak"}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.paymentApproveButton}
+                      onClick={() => aksiVerifikasiPembayaran("terima")}
+                      disabled={paymentActionLoading}
+                    >
+                      {paymentActionLoading ? "Memproses..." : "Verifikasi Pembayaran"}
+                    </button>
+                  </>
+                )}
+
+              <button
+                type="button"
+                className={styles.paymentBackButton}
+                onClick={() => {
+                  if (!paymentActionLoading) {
+                    setSelectedBill(null);
+                    setPaymentActionMessage("");
+                  }
+                }}
+                disabled={paymentActionLoading}
+              >
+                Tutup
+              </button>
+            </footer>
           </section>
         </div>
       )}
