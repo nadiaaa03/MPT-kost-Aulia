@@ -13,9 +13,10 @@ export async function POST(request) {
     const pembayaran_fleksibel = Number(body.pembayaran_fleksibel);
     const keamanan = Number(body.keamanan);
     const komentar = String(body.komentar || "").trim();
-    const periode_ke = Number(body.periode_ke);
+    const isManual = Boolean(body.is_manual);
 
-    const isRatingValid = (val) => Number.isInteger(val) && val >= 1 && val <= 5;
+    const isRatingValid = (val) =>
+      Number.isInteger(val) && val >= 1 && val <= 5;
 
     if (
       !isRatingValid(kebersihan) ||
@@ -24,31 +25,30 @@ export async function POST(request) {
       !isRatingValid(keamanan)
     ) {
       return NextResponse.json(
-        { success: false, message: "Semua kategori penilaian bintang wajib diisi (1-5)." },
+        {
+          success: false,
+          message: "Semua kategori penilaian bintang wajib diisi (1-5).",
+        },
         { status: 400 }
       );
     }
 
     if (!komentar) {
       return NextResponse.json(
-        { success: false, message: "Pengalamanmu di Kost Aulia wajib diisi." },
+        {
+          success: false,
+          message: "Pengalamanmu di Kost Aulia wajib diisi.",
+        },
         { status: 400 }
       );
     }
 
-    if (!Number.isInteger(periode_ke) || periode_ke < 3 || periode_ke % 3 !== 0) {
-      return NextResponse.json(
-        { success: false, message: "Periode ulasan tidak valid." },
-        { status: 400 }
-      );
-    }
-
-    // Ambil id_sewa aktif milik user
+    // Ambil sewa aktif milik penghuni
     const [sewaRows] = await db.query(
-      `SELECT id_sewa 
-       FROM sewa_kamar 
-       WHERE id_user = ? AND status_sewa = 'aktif' 
-       ORDER BY tanggal_masuk DESC 
+      `SELECT id_sewa, id_kamar
+       FROM sewa_kamar
+       WHERE id_user = ? AND status_sewa = 'aktif'
+       ORDER BY tanggal_masuk DESC
        LIMIT 1`,
       [user.id_user]
     );
@@ -62,32 +62,84 @@ export async function POST(request) {
 
     const idSewa = sewaRows[0].id_sewa;
 
-    await db.query(
-      `INSERT INTO ulasan 
-        (id_user, id_sewa, periode_ke, kebersihan, kelengkapan_fasilitas, pembayaran_fleksibel, keamanan, komentar)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-        kebersihan = VALUES(kebersihan),
-        kelengkapan_fasilitas = VALUES(kelengkapan_fasilitas),
-        pembayaran_fleksibel = VALUES(pembayaran_fleksibel),
-        keamanan = VALUES(keamanan),
-        komentar = VALUES(komentar)`,
-      [
-        user.id_user,
-        idSewa,
-        periode_ke,
-        kebersihan,
-        kelengkapan_fasilitas,
-        pembayaran_fleksibel,
-        keamanan,
-        komentar,
-      ]
-    );
+    // Tentukan periode_ke: gunakan dari payload jika siklus wajib,
+    // atau ambil periode tagihan berjalan jika dikirim manual dari menu Ulasan
+    let periodeKe = Number(body.periode_ke || 0);
+    if (!Number.isInteger(periodeKe) || periodeKe <= 0) {
+      const [tagihanRows] = await db.query(
+        `SELECT COALESCE(MAX(periode_ke), 1) AS periode_terakhir
+         FROM tagihan
+         WHERE id_sewa = ?`,
+        [idSewa]
+      );
+      periodeKe = Number(tagihanRows[0]?.periode_terakhir || 1);
+    }
 
-    return NextResponse.json({
-      success: true,
-      message: "Terima kasih! Ulasan pengalamanmu berhasil disimpan.",
-    });
+    if (!isManual && (periodeKe < 3 || periodeKe % 3 !== 0)) {
+      return NextResponse.json(
+        { success: false, message: "Periode ulasan wajib tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    // Cek kolom yang tersedia di tabel ulasan agar aman dengan skema DB
+    const [cols] = await db.query(`SHOW COLUMNS FROM ulasan`);
+    const colNames = cols.map((c) => c.Field);
+    const hasTampilBeranda = colNames.includes("tampil_beranda");
+
+    if (hasTampilBeranda) {
+      await db.query(
+        `INSERT INTO ulasan
+          (id_user, id_sewa, periode_ke, kebersihan, kelengkapan_fasilitas, pembayaran_fleksibel, keamanan, komentar, tampil_beranda)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+         ON DUPLICATE KEY UPDATE
+          kebersihan = VALUES(kebersihan),
+          kelengkapan_fasilitas = VALUES(kelengkapan_fasilitas),
+          pembayaran_fleksibel = VALUES(pembayaran_fleksibel),
+          keamanan = VALUES(keamanan),
+          komentar = VALUES(komentar)`,
+        [
+          user.id_user,
+          idSewa,
+          periodeKe,
+          kebersihan,
+          kelengkapan_fasilitas,
+          pembayaran_fleksibel,
+          keamanan,
+          komentar,
+        ]
+      );
+    } else {
+      await db.query(
+        `INSERT INTO ulasan
+          (id_user, id_sewa, periode_ke, kebersihan, kelengkapan_fasilitas, pembayaran_fleksibel, keamanan, komentar)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+          kebersihan = VALUES(kebersihan),
+          kelengkapan_fasilitas = VALUES(kelengkapan_fasilitas),
+          pembayaran_fleksibel = VALUES(pembayaran_fleksibel),
+          keamanan = VALUES(keamanan),
+          komentar = VALUES(komentar)`,
+        [
+          user.id_user,
+          idSewa,
+          periodeKe,
+          kebersihan,
+          kelengkapan_fasilitas,
+          pembayaran_fleksibel,
+          keamanan,
+          komentar,
+        ]
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Terima kasih! Ulasanmu berhasil dikirim ke pemilik kost.",
+      },
+      { status: 201 }
+    );
   } catch (err) {
     console.error("SIMPAN ULASAN ERROR:", err);
     return NextResponse.json(

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -236,7 +235,6 @@ function formatTanggal(value) {
   });
 }
 
-
 async function ambilJson(url) {
   const response = await fetch(url, {
     cache: "no-store",
@@ -270,7 +268,6 @@ async function ambilJson(url) {
   return result;
 }
 
-
 function salinDataTipe(tipe) {
   return {
     ...tipe,
@@ -292,20 +289,18 @@ function nomorKamarData(room) {
 function statusKamar(room) {
   const status = String(
     room?.status ??
-    room?.status_kamar ??
-    room?.status_penghuni ??
-    ""
-  ).toLowerCase().trim();
+      room?.status_kamar ??
+      room?.status_penghuni ??
+      ""
+  )
+    .toLowerCase()
+    .trim();
 
-  if (
-    ["terisi", "occupied", "dihuni", "ditempati"].includes(status)
-  ) {
+  if (["terisi", "occupied", "dihuni", "ditempati"].includes(status)) {
     return "terisi";
   }
 
-  if (
-    ["dipesan", "reserved", "booking"].includes(status)
-  ) {
+  if (["dipesan", "reserved", "booking"].includes(status)) {
     return "dipesan";
   }
 
@@ -353,11 +348,7 @@ export default function OwnerDashboardPage() {
       setLoading(true);
       setError("");
 
-      const [
-        dataRingkasan,
-        dataKamar,
-        monitoringOwner,
-      ] = await Promise.all([
+      const [dataRingkasan, dataKamar, monitoringOwner] = await Promise.all([
         ambilJson("/api/rooms/ringkasan"),
         ambilJson("/api/rooms"),
         ambilJson("/api/owner/monitoring"),
@@ -370,9 +361,7 @@ export default function OwnerDashboardPage() {
         !Array.isArray(monitoringOwner?.kamar) ||
         !Array.isArray(monitoringOwner?.tagihan)
       ) {
-        throw new Error(
-          "Format respons monitoring tidak sesuai."
-        );
+        throw new Error("Format respons monitoring tidak sesuai.");
       }
 
       setRingkasan(dataRingkasan);
@@ -381,9 +370,7 @@ export default function OwnerDashboardPage() {
     } catch (err) {
       console.error("OWNER DASHBOARD ERROR:", err);
 
-      setError(
-        err.message || "Gagal memuat data."
-      );
+      setError(err.message || "Gagal memuat data.");
     } finally {
       setLoading(false);
     }
@@ -422,7 +409,8 @@ export default function OwnerDashboardPage() {
 
       if (!response.ok || result.success !== true) {
         throw new Error(
-          result.message || `Gagal memproses pembayaran (HTTP ${response.status}).`
+          result.message ||
+            `Gagal memproses pembayaran (HTTP ${response.status}).`
         );
       }
 
@@ -431,7 +419,9 @@ export default function OwnerDashboardPage() {
       await muatData();
     } catch (err) {
       console.error("VERIFIKASI PEMBAYARAN:", err);
-      setPaymentActionMessage(err.message || "Terjadi kesalahan saat memproses pembayaran.");
+      setPaymentActionMessage(
+        err.message || "Terjadi kesalahan saat memproses pembayaran."
+      );
     } finally {
       setPaymentActionLoading(false);
     }
@@ -496,31 +486,17 @@ export default function OwnerDashboardPage() {
   // RINGKASAN MONITORING
   // ========================================
 
-  const total = Number(
-    ringkasan?.total_kamar ?? 0
-  );
+  const total = Number(ringkasan?.total_kamar ?? 0);
 
-  const tersedia = Number(
-    ringkasan?.kamar_tersedia ?? 0
-  );
+  const tersedia = Number(ringkasan?.kamar_tersedia ?? 0);
 
-  const terisi = Number(
-    ringkasan?.kamar_terisi ?? 0
-  );
+  const terisi = Number(ringkasan?.kamar_terisi ?? 0);
 
-  const dipesan = Number(
-    ringkasan?.kamar_dipesan ?? 0
-  );
+  const dipesan = Number(ringkasan?.kamar_dipesan ?? 0);
 
   const okupansi =
     total > 0
-      ? Math.min(
-          100,
-          Math.max(
-            0,
-            Math.round((terisi / total) * 100)
-          )
-        )
+      ? Math.min(100, Math.max(0, Math.round((terisi / total) * 100)))
       : 0;
 
   // ========================================
@@ -530,13 +506,11 @@ export default function OwnerDashboardPage() {
   const seluruhTagihan = dataOwner?.tagihan ?? [];
 
   const daftarBelumBayar = seluruhTagihan.filter(
-    (item) =>
-      item.status_tagihan === "belum_bayar"
+    (item) => item.status_tagihan === "belum_bayar"
   );
 
   const daftarMenungguVerifikasi = seluruhTagihan.filter(
-    (item) =>
-      item.status_tagihan === "menunggu_verifikasi"
+    (item) => item.status_tagihan === "menunggu_verifikasi"
   );
 
   const jumlahBelumBayar =
@@ -554,8 +528,7 @@ export default function OwnerDashboardPage() {
   const dataPintuKamar = daftarKamar
     .map((room) => {
       const profil = dataOwner?.kamar?.find(
-        (item) =>
-          String(item.id_kamar) === String(room.id)
+        (item) => String(item.id_kamar) === String(room.id)
       );
 
       const status = statusKamar({
@@ -571,10 +544,7 @@ export default function OwnerDashboardPage() {
         profil,
       };
     })
-    .sort(
-      (a, b) =>
-        Number(a.nomor) - Number(b.nomor)
-    );
+    .sort((a, b) => Number(a.nomor) - Number(b.nomor));
 
   const kamarDipilih = dataPintuKamar.find(
     (room) => room.id === selectedRoom
@@ -587,38 +557,22 @@ export default function OwnerDashboardPage() {
   // ========================================
 
   function informasiTipe(id) {
-    const perTipe =
-      ringkasan?.per_tipe?.find(
-        (item) => item.tipe === id
-      );
+    const perTipe = ringkasan?.per_tipe?.find((item) => item.tipe === id);
 
-    const kamarSesuai = daftarKamar.filter(
-      (item) => item.tipe === id
-    );
+    const kamarSesuai = daftarKamar.filter((item) => item.tipe === id);
 
     const hargaList = kamarSesuai
       .map((item) => Number(item.harga))
-      .filter(
-        (harga) =>
-          Number.isFinite(harga) && harga > 0
-      );
+      .filter((harga) => Number.isFinite(harga) && harga > 0);
 
     return {
-      harga: hargaList.length
-        ? Math.min(...hargaList)
-        : null,
+      harga: hargaList.length ? Math.min(...hargaList) : null,
 
-      tersedia: perTipe
-        ? Number(perTipe.kamar_tersedia)
-        : null,
+      tersedia: perTipe ? Number(perTipe.kamar_tersedia) : null,
 
-      total: perTipe
-        ? Number(perTipe.total_kamar)
-        : null,
+      total: perTipe ? Number(perTipe.total_kamar) : null,
 
-      terisi: perTipe
-        ? Number(perTipe.kamar_terisi)
-        : null,
+      terisi: perTipe ? Number(perTipe.kamar_terisi) : null,
     };
   }
 
@@ -633,15 +587,9 @@ export default function OwnerDashboardPage() {
       ...salinDataTipe(tipe),
       ...preview[tipe.id],
 
-      fasilitas: [
-        ...(preview[tipe.id]?.fasilitas ??
-          tipe.fasilitas),
-      ],
+      fasilitas: [...(preview[tipe.id]?.fasilitas ?? tipe.fasilitas)],
 
-      harga:
-        preview[tipe.id]?.harga ??
-        info.harga ??
-        "",
+      harga: preview[tipe.id]?.harga ?? info.harga ?? "",
     });
 
     setEditId(tipe.id);
@@ -677,9 +625,7 @@ export default function OwnerDashboardPage() {
   function hapusFasilitas(index) {
     setDraft((old) => ({
       ...old,
-      fasilitas: old.fasilitas.filter(
-        (_, i) => i !== index
-      ),
+      fasilitas: old.fasilitas.filter((_, i) => i !== index),
     }));
   }
 
@@ -696,13 +642,8 @@ export default function OwnerDashboardPage() {
 
     const harga = Number(draft.harga);
 
-    if (
-      !Number.isSafeInteger(harga) ||
-      harga <= 0
-    ) {
-      setPesan(
-        "Harga harus berupa angka bulat lebih dari nol."
-      );
+    if (!Number.isSafeInteger(harga) || harga <= 0) {
+      setPesan("Harga harus berupa angka bulat lebih dari nol.");
       return;
     }
 
@@ -716,9 +657,7 @@ export default function OwnerDashboardPage() {
       deskripsi: draft.deskripsi.trim(),
       harga,
       foto: draft.foto,
-      fasilitas: draft.fasilitas
-        .map((item) => item.trim())
-        .filter(Boolean),
+      fasilitas: draft.fasilitas.map((item) => item.trim()).filter(Boolean),
     };
 
     setPreview((old) => ({
@@ -772,22 +711,16 @@ export default function OwnerDashboardPage() {
   // ========================================
 
   function tambahFotoGaleri(e) {
-    const files = Array.from(
-      e.target.files || []
-    );
+    const files = Array.from(e.target.files || []);
 
     setFotoGalat("");
 
     const valid = files.filter(
-      (file) =>
-        file.type.startsWith("image/") &&
-        file.size <= 5 * 1024 * 1024
+      (file) => file.type.startsWith("image/") && file.size <= 5 * 1024 * 1024
     );
 
     if (valid.length !== files.length) {
-      setFotoGalat(
-        "Sebagian foto diabaikan. Gunakan gambar maksimal 5 MB."
-      );
+      setFotoGalat("Sebagian foto diabaikan. Gunakan gambar maksimal 5 MB.");
     }
 
     valid.forEach((file) => {
@@ -798,9 +731,7 @@ export default function OwnerDashboardPage() {
           setFotoTambahan((old) => [
             ...old,
             {
-              id:
-                Date.now().toString() +
-                Math.random().toString(36),
+              id: Date.now().toString() + Math.random().toString(36),
               src: reader.result,
               nama: file.name,
             },
@@ -815,9 +746,7 @@ export default function OwnerDashboardPage() {
   }
 
   function hapusFotoTambahan(id) {
-    setFotoTambahan((old) =>
-      old.filter((item) => item.id !== id)
-    );
+    setFotoTambahan((old) => old.filter((item) => item.id !== id));
   }
 
   // ========================================
@@ -842,7 +771,7 @@ export default function OwnerDashboardPage() {
       </Link>
 
       <Link
-        href="/ulasan"
+        href="/owner/ulasan"
         onClick={() => setMenuOpen(false)}
       >
         Ulasan
@@ -875,14 +804,9 @@ export default function OwnerDashboardPage() {
             />
           </Link>
 
-          <nav className={styles.nav}>
-            {navLinks}
-          </nav>
+          <nav className={styles.nav}>{navLinks}</nav>
 
-          <Link
-            href="/"
-            className={styles.backButton}
-          >
+          <Link href="/" className={styles.backButton}>
             Beranda Publik <span>↗</span>
           </Link>
 
@@ -928,10 +852,7 @@ export default function OwnerDashboardPage() {
               className={styles.logo}
             />
 
-            <button
-              type="button"
-              onClick={() => setMenuOpen(false)}
-            >
+            <button type="button" onClick={() => setMenuOpen(false)}>
               ×
             </button>
           </div>
@@ -940,10 +861,7 @@ export default function OwnerDashboardPage() {
 
           {navLinks}
 
-          <Link
-            href="/"
-            onClick={() => setMenuOpen(false)}
-          >
+          <Link href="/" onClick={() => setMenuOpen(false)}>
             Beranda Publik
           </Link>
         </div>
@@ -971,25 +889,18 @@ export default function OwnerDashboardPage() {
           <div className={styles.heroOverlay} />
 
           <div className={styles.heroContent}>
-<h1>Manajemen Kost</h1>
+            <h1>Manajemen Kost</h1>
 
             <p className={styles.heroSubtitle}>
-              Pantau kamar, kelola informasi hunian,
-              dan lihat ringkasan operasional kost.
+              Pantau kamar, kelola informasi hunian, dan lihat ringkasan
+              operasional kost.
             </p>
 
             {error && (
-              <div
-                className={styles.apiError}
-                role="alert"
-              >
+              <div className={styles.apiError} role="alert">
                 <span>{error}</span>
 
-                <button
-                  type="button"
-                  onClick={muatData}
-                  disabled={loading}
-                >
+                <button type="button" onClick={muatData} disabled={loading}>
                   {loading ? "Memuat..." : "Coba Lagi"}
                 </button>
               </div>
@@ -1018,9 +929,7 @@ export default function OwnerDashboardPage() {
                     </span>
 
                     <strong>
-                      {loading
-                        ? "Memuat..."
-                        : `${terisi} / ${total} Terisi`}
+                      {loading ? "Memuat..." : `${terisi} / ${total} Terisi`}
                     </strong>
                   </div>
 
@@ -1069,9 +978,7 @@ export default function OwnerDashboardPage() {
                       </svg>
 
                       <strong>
-                        {loading
-                          ? "Memuat..."
-                          : `${jumlahBelumBayar} Tagihan`}
+                        {loading ? "Memuat..." : `${jumlahBelumBayar} Tagihan`}
                       </strong>
                     </div>
                   </div>
@@ -1113,28 +1020,20 @@ export default function OwnerDashboardPage() {
 
         <section className={styles.mainSection}>
           <div className={styles.contentInner}>
-            <section
-              id="kelola-kamar"
-              className={styles.manageSection}
-            >
+            <section id="kelola-kamar" className={styles.manageSection}>
               <div className={styles.sectionHeading}>
-                <span className={styles.sectionEyebrow}>
-                  INFORMASI KAMAR
-                </span>
+                <span className={styles.sectionEyebrow}>INFORMASI KAMAR</span>
 
                 <h2>Kelola Tipe Kamar</h2>
 
                 <p>
-                  Kelola informasi harga, deskripsi, foto,
-                  dan fasilitas kamar Kost Aulia.
+                  Kelola informasi harga, deskripsi, foto, dan fasilitas kamar
+                  Kost Aulia.
                 </p>
               </div>
 
               {pesan && (
-                <div
-                  className={styles.notice}
-                  role="status"
-                >
+                <div className={styles.notice} role="status">
                   {pesan}
                 </div>
               )}
@@ -1144,26 +1043,18 @@ export default function OwnerDashboardPage() {
                   const info = informasiTipe(tipe.id);
                   const perubahan = preview[tipe.id] || {};
 
-                  const nama =
-                    perubahan.nama || tipe.nama;
+                  const nama = perubahan.nama || tipe.nama;
 
-                  const deskripsi =
-                    perubahan.deskripsi ?? tipe.deskripsi;
+                  const deskripsi = perubahan.deskripsi ?? tipe.deskripsi;
 
-                  const foto =
-                    perubahan.foto || tipe.foto;
+                  const foto = perubahan.foto || tipe.foto;
 
-                  const harga =
-                    perubahan.harga ?? info.harga;
+                  const harga = perubahan.harga ?? info.harga;
 
-                  const fasilitas =
-                    perubahan.fasilitas ?? tipe.fasilitas;
+                  const fasilitas = perubahan.fasilitas ?? tipe.fasilitas;
 
                   return (
-                    <article
-                      key={tipe.id}
-                      className={styles.roomCard}
-                    >
+                    <article key={tipe.id} className={styles.roomCard}>
                       <div className={styles.roomImageWrap}>
                         {foto.startsWith("data:") ? (
                           <img
@@ -1185,9 +1076,7 @@ export default function OwnerDashboardPage() {
                       <div className={styles.roomBody}>
                         <div className={styles.roomHeader}>
                           <div>
-                            <span className={styles.roomLabel}>
-                              KOST AULIA
-                            </span>
+                            <span className={styles.roomLabel}>KOST AULIA</span>
                             <h3>{nama}</h3>
                           </div>
 
@@ -1200,15 +1089,11 @@ export default function OwnerDashboardPage() {
                           </button>
                         </div>
 
-                        <p className={styles.roomDescription}>
-                          {deskripsi}
-                        </p>
+                        <p className={styles.roomDescription}>{deskripsi}</p>
 
                         <div className={styles.priceBox}>
                           <span>Tarif Sewa / Bulan</span>
-                          <strong>
-                            {formatRupiah(harga)}
-                          </strong>
+                          <strong>{formatRupiah(harga)}</strong>
                         </div>
 
                         {perubahan.harga !== undefined && (
@@ -1219,17 +1104,11 @@ export default function OwnerDashboardPage() {
 
                         <div className={styles.roomMeta}>
                           <span>
-                            Tersedia:{" "}
-                            <strong>
-                              {info.tersedia ?? "—"}
-                            </strong>
+                            Tersedia: <strong>{info.tersedia ?? "—"}</strong>
                           </span>
 
                           <span>
-                            Total:{" "}
-                            <strong>
-                              {info.total ?? "—"}
-                            </strong>
+                            Total: <strong>{info.total ?? "—"}</strong>
                           </span>
                         </div>
 
@@ -1238,9 +1117,7 @@ export default function OwnerDashboardPage() {
 
                           <ul>
                             {fasilitas.map((item, index) => (
-                              <li key={`${item}-${index}`}>
-                                {item}
-                              </li>
+                              <li key={`${item}-${index}`}>{item}</li>
                             ))}
                           </ul>
                         </div>
@@ -1253,29 +1130,18 @@ export default function OwnerDashboardPage() {
 
             {/* GALERI */}
 
-            <section
-              id="galeri"
-              className={styles.gallerySection}
-            >
+            <section id="galeri" className={styles.gallerySection}>
               <div className={styles.sectionHeading}>
-                <span className={styles.sectionEyebrow}>
-                  FOTO KOST
-                </span>
+                <span className={styles.sectionEyebrow}>FOTO KOST</span>
 
                 <h2>Galeri Kost Aulia</h2>
 
-                <p>
-                  Dokumentasi fasilitas dan lingkungan
-                  Kost Aulia.
-                </p>
+                <p>Dokumentasi fasilitas dan lingkungan Kost Aulia.</p>
               </div>
 
               <div className={styles.galleryGrid}>
                 {GALERI.map((item) => (
-                  <div
-                    className={styles.galleryCard}
-                    key={item.src}
-                  >
+                  <div className={styles.galleryCard} key={item.src}>
                     <Image
                       src={item.src}
                       alt={item.nama}
@@ -1288,10 +1154,7 @@ export default function OwnerDashboardPage() {
                 ))}
 
                 {fotoTambahan.map((item) => (
-                  <div
-                    className={styles.galleryCard}
-                    key={item.id}
-                  >
+                  <div className={styles.galleryCard} key={item.id}>
                     <img
                       src={item.src}
                       alt={item.nama}
@@ -1303,9 +1166,7 @@ export default function OwnerDashboardPage() {
 
                       <button
                         type="button"
-                        onClick={() =>
-                          hapusFotoTambahan(item.id)
-                        }
+                        onClick={() => hapusFotoTambahan(item.id)}
                       >
                         Hapus
                       </button>
@@ -1315,10 +1176,7 @@ export default function OwnerDashboardPage() {
               </div>
 
               <div className={styles.galleryActions}>
-                <label
-                  className={styles.uploadButton}
-                  htmlFor="foto-galeri"
-                >
+                <label className={styles.uploadButton} htmlFor="foto-galeri">
                   + Tambahkan Foto
                 </label>
 
@@ -1332,101 +1190,93 @@ export default function OwnerDashboardPage() {
                 />
 
                 <p>
-                  Foto tambahan masih berupa pratinjau
-                  lokal dan belum diunggah ke server.
+                  Foto tambahan masih berupa pratinjau lokal dan belum diunggah
+                  ke server.
                 </p>
 
-                {fotoGalat && (
-                  <p role="alert">{fotoGalat}</p>
-                )}
-                </div>
-              </section>
-            </div>
-          </section>
-        </main>
-
-        {/* FOOTER */}
-
-        <footer className={styles.footer}>
-          <div className={styles.footerInner}>
-            <div className={styles.footerBrand}>
-              <Link
-                href="/owner"
-                className={styles.footerLogoWrap}
-                aria-label="Kembali ke Beranda Owner"
-              >
-                <Image
-                  src="/image/logo-kost-aulia.png"
-                  alt="Logo Kost Aulia"
-                  width={137}
-                  height={81}
-                  className={styles.footerLogo}
-                />
-              </Link>
-
-              <p>
-                Kost khusus putri yang terletak di pusat kota
-                Gresik dengan fasilitas lengkap untuk hidup
-                yang lebih tenang.
-              </p>
-            </div>
-
-            <div className={styles.footerColumn}>
-              <h4>LINK</h4>
-              <Link href="/owner">Beranda Owner</Link>
-              <Link href="/owner/invitation-codes">
-                Kode Undangan
-              </Link>
-              <Link href="/">Beranda Publik</Link>
-              <Link href="/facilities">Fasilitas</Link>
-            </div>
-
-            <div className={styles.footerColumn}>
-              <h4>KONTAK</h4>
-              <a href={WA}>0812 - 5921 - 5140</a>
-
-              <div className={styles.socialLinks}>
-                <a
-                  href="https://instagram.com/itsaulia.kost"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Instagram Kost Aulia"
-                >
-                  <Icon name="instagram" size={20} />
-                </a>
-
-                <a
-                  href="https://tiktok.com/@auliakost.gresik"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="TikTok Kost Aulia"
-                >
-                  <Icon name="tiktok" size={20} />
-                </a>
+                {fotoGalat && <p role="alert">{fotoGalat}</p>}
               </div>
-            </div>
+            </section>
+          </div>
+        </section>
+      </main>
 
-            <div className={styles.footerColumn}>
-              <h4>LOKASI</h4>
-              <p>
-                Jl. Mawar No.14
-                <br />
-                Bp. Wetan, Gresik
-              </p>
+      {/* FOOTER */}
+
+      <footer className={styles.footer}>
+        <div className={styles.footerInner}>
+          <div className={styles.footerBrand}>
+            <Link
+              href="/owner"
+              className={styles.footerLogoWrap}
+              aria-label="Kembali ke Beranda Owner"
+            >
+              <Image
+                src="/image/logo-kost-aulia.png"
+                alt="Logo Kost Aulia"
+                width={137}
+                height={81}
+                className={styles.footerLogo}
+              />
+            </Link>
+
+            <p>
+              Kost khusus putri yang terletak di pusat kota Gresik dengan
+              fasilitas lengkap untuk hidup yang lebih tenang.
+            </p>
+          </div>
+
+          <div className={styles.footerColumn}>
+            <h4>LINK</h4>
+            <Link href="/owner">Beranda Owner</Link>
+            <Link href="/owner/invitation-codes">Kode Undangan</Link>
+            <Link href="/owner/ulasan">Ulasan</Link>
+            <Link href="/">Beranda Publik</Link>
+            <Link href="/facilities">Fasilitas</Link>
+          </div>
+
+          <div className={styles.footerColumn}>
+            <h4>KONTAK</h4>
+            <a href={WA}>0812 - 5921 - 5140</a>
+
+            <div className={styles.socialLinks}>
               <a
-                href={MAPS}
+                href="https://instagram.com/itsaulia.kost"
                 target="_blank"
                 rel="noreferrer"
+                aria-label="Instagram Kost Aulia"
               >
-                Lihat di Google Maps ↗
+                <Icon name="instagram" size={20} />
+              </a>
+
+              <a
+                href="https://tiktok.com/@auliakost.gresik"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="TikTok Kost Aulia"
+              >
+                <Icon name="tiktok" size={20} />
               </a>
             </div>
           </div>
 
-          <div className={styles.footerBottom}>
-            © Kost Aulia — Panel Pemilik
+          <div className={styles.footerColumn}>
+            <h4>LOKASI</h4>
+            <p>
+              Jl. Mawar No.14
+              <br />
+              Bp. Wetan, Gresik
+            </p>
+            <a href={MAPS} target="_blank" rel="noreferrer">
+              Lihat di Google Maps ↗
+            </a>
           </div>
-        </footer>
+        </div>
+
+        <div className={styles.footerBottom}>
+          © Kost Aulia — Panel Pemilik
+        </div>
+      </footer>
 
       {/* =====================================
           MODAL 1: GRID PINTU KAMAR
@@ -1450,14 +1300,9 @@ export default function OwnerDashboardPage() {
           >
             <div style={headerStyle}>
               <div>
-                <span style={eyebrowStyle}>
-                  DATA PENGHUNI
-                </span>
+                <span style={eyebrowStyle}>DATA PENGHUNI</span>
 
-                <h2
-                  id="profil-title"
-                  style={titleStyle}
-                >
+                <h2 id="profil-title" style={titleStyle}>
                   Profil Penghuni
                 </h2>
 
@@ -1561,9 +1406,7 @@ export default function OwnerDashboardPage() {
                       <button
                         key={room.id}
                         type="button"
-                        onClick={() =>
-                          setSelectedRoom(room.id)
-                        }
+                        onClick={() => setSelectedRoom(room.id)}
                         aria-label={`Lihat Kamar ${room.nomor}`}
                         style={{
                           border: "none",
@@ -1587,8 +1430,7 @@ export default function OwnerDashboardPage() {
                             background: warna,
                             borderRadius: "5px 5px 0 0",
                             position: "relative",
-                            boxShadow:
-                              "inset -5px 0 0 rgba(0,0,0,.06)",
+                            boxShadow: "inset -5px 0 0 rgba(0,0,0,.06)",
                             transition: "transform .2s",
                           }}
                         >
@@ -1605,7 +1447,6 @@ export default function OwnerDashboardPage() {
                               background: "#60412f",
                             }}
                           />
-
                         </div>
 
                         {/* GARIS BAWAH PINTU */}
@@ -1719,9 +1560,7 @@ export default function OwnerDashboardPage() {
               ×
             </button>
 
-            <span style={eyebrowStyle}>
-              INFORMASI KAMAR
-            </span>
+            <span style={eyebrowStyle}>INFORMASI KAMAR</span>
 
             <h2
               id="detail-penghuni-title"
@@ -1772,30 +1611,14 @@ export default function OwnerDashboardPage() {
                 }}
               >
                 {[
-                  [
-                    "Nama Penghuni",
-                    penghuniTerpilih.nama_penghuni,
-                  ],
-                  [
-                    "Tipe Kamar",
-                    kamarDipilih.data.tipe || "—",
-                  ],
-                  [
-                    "Nomor Telepon",
-                    penghuniTerpilih.no_telp || "—",
-                  ],
-                  [
-                    "Email",
-                    penghuniTerpilih.gmail || "—",
-                  ],
-                  [
-                    "Tanggal Masuk",
-                    penghuniTerpilih.tanggal_masuk || "—",
-                  ],
+                  ["Nama Penghuni", penghuniTerpilih.nama_penghuni],
+                  ["Tipe Kamar", kamarDipilih.data.tipe || "—"],
+                  ["Nomor Telepon", penghuniTerpilih.no_telp || "—"],
+                  ["Email", penghuniTerpilih.gmail || "—"],
+                  ["Tanggal Masuk", penghuniTerpilih.tanggal_masuk || "—"],
                   [
                     "Tanggal Keluar",
-                    penghuniTerpilih.tanggal_keluar ||
-                      "Belum ditentukan",
+                    penghuniTerpilih.tanggal_keluar || "Belum ditentukan",
                   ],
                 ].map(([label, value]) => (
                   <div
@@ -1830,9 +1653,9 @@ export default function OwnerDashboardPage() {
 
                 {penghuniTerpilih.no_telp && (
                   <a
-                    href={`https://wa.me/${String(
-                      penghuniTerpilih.no_telp
-                    ).replace(/\D/g, "").replace(/^0/, "62")}`}
+                    href={`https://wa.me/${String(penghuniTerpilih.no_telp)
+                      .replace(/\D/g, "")
+                      .replace(/^0/, "62")}`}
                     target="_blank"
                     rel="noreferrer"
                     style={{
@@ -1852,9 +1675,8 @@ export default function OwnerDashboardPage() {
               </div>
             ) : kamarDipilih.status === "dipesan" ? (
               <p style={{ color: "#64748b", lineHeight: 1.7 }}>
-                Kamar ini sudah dipesan, tetapi tanggal
-                mulai sewa belum tiba atau belum ada
-                data penghuni yang dapat ditampilkan.
+                Kamar ini sudah dipesan, tetapi tanggal mulai sewa belum tiba
+                atau belum ada data penghuni yang dapat ditampilkan.
               </p>
             ) : (
               <div
@@ -1872,9 +1694,8 @@ export default function OwnerDashboardPage() {
                     lineHeight: 1.7,
                   }}
                 >
-                  Kamar ini belum memiliki penghuni.
-                  Informasi penghuni akan muncul setelah
-                  ada penyewaan yang aktif.
+                  Kamar ini belum memiliki penghuni. Informasi penghuni akan
+                  muncul setelah ada penyewaan yang aktif.
                 </p>
               </div>
             )}
@@ -1920,20 +1741,15 @@ export default function OwnerDashboardPage() {
           >
             <div style={headerStyle}>
               <div>
-                <span style={eyebrowStyle}>
-                  KEUANGAN KOST
-                </span>
+                <span style={eyebrowStyle}>KEUANGAN KOST</span>
 
-                <h2
-                  id="tagihan-title"
-                  style={titleStyle}
-                >
+                <h2 id="tagihan-title" style={titleStyle}>
                   Daftar Tagihan
                 </h2>
 
                 <p style={smallTextStyle}>
-                  Pantau tagihan yang belum dibayar dan
-                  pembayaran yang memerlukan verifikasi.
+                  Pantau tagihan yang belum dibayar dan pembayaran yang
+                  memerlukan verifikasi.
                 </p>
               </div>
 
@@ -1956,8 +1772,7 @@ export default function OwnerDashboardPage() {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns:
-                    "repeat(auto-fit, minmax(180px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
                   gap: "14px",
                   marginBottom: "25px",
                 }}
@@ -1989,9 +1804,7 @@ export default function OwnerDashboardPage() {
                     {jumlahBelumBayar}
                   </h3>
 
-                  <span style={smallTextStyle}>
-                    Tagihan belum dibayar
-                  </span>
+                  <span style={smallTextStyle}>Tagihan belum dibayar</span>
                 </div>
 
                 <div
@@ -2344,24 +2157,27 @@ export default function OwnerDashboardPage() {
           }}
         >
           <section
-          className={styles.paymentDetailPanel}
-          style={{
-            width: "100%",
-            maxWidth: "760px",
-            maxHeight: "82dvh",
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="detail-tagihan-title"
+            className={styles.paymentDetailPanel}
+            style={{
+              width: "100%",
+              maxWidth: "760px",
+              maxHeight: "82dvh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-tagihan-title"
           >
-  
             <header className={styles.paymentDetailHeader}>
               <div>
-                <span className={styles.paymentEyebrow}>RINCIAN PEMBAYARAN</span>
-                <h2 id="detail-tagihan-title">Kamar {selectedBill.nomor_kamar}</h2>
+                <span className={styles.paymentEyebrow}>
+                  RINCIAN PEMBAYARAN
+                </span>
+                <h2 id="detail-tagihan-title">
+                  Kamar {selectedBill.nomor_kamar}
+                </h2>
                 <span
                   className={`${styles.paymentStatus} ${
                     selectedBill.status_tagihan === "menunggu_verifikasi"
@@ -2394,12 +2210,13 @@ export default function OwnerDashboardPage() {
               </button>
             </header>
 
-            <div 
-             className={styles.paymentDetailBody}
-             style={{
-              overflowY: "auto",
-              flex: 1,
-              minHeight: 0,}}
+            <div
+              className={styles.paymentDetailBody}
+              style={{
+                overflowY: "auto",
+                flex: 1,
+                minHeight: 0,
+              }}
             >
               <div className={styles.paymentAmountCard}>
                 <span>Total Tagihan</span>
@@ -2426,24 +2243,30 @@ export default function OwnerDashboardPage() {
                 <div>
                   <span>Periode Sewa</span>
                   <strong>
-                    {formatTanggal(selectedBill.periode_mulai)} – {formatTanggal(selectedBill.periode_selesai)}
+                    {formatTanggal(selectedBill.periode_mulai)} –{" "}
+                    {formatTanggal(selectedBill.periode_selesai)}
                   </strong>
                 </div>
                 <div>
                   <span>Jatuh Tempo</span>
-                  <strong>{formatTanggal(selectedBill.tanggal_jatuh_tempo)}</strong>
+                  <strong>
+                    {formatTanggal(selectedBill.tanggal_jatuh_tempo)}
+                  </strong>
                 </div>
                 <div>
                   <span>Nominal Ditransfer</span>
                   <strong>
-                    {selectedBill.nominal_dibayar !== null && selectedBill.nominal_dibayar !== undefined
+                    {selectedBill.nominal_dibayar !== null &&
+                    selectedBill.nominal_dibayar !== undefined
                       ? formatRupiah(selectedBill.nominal_dibayar)
                       : "Belum ada pembayaran"}
                   </strong>
                 </div>
                 <div>
                   <span>Tanggal Transfer / Unggah</span>
-                  <strong>{formatTanggal(selectedBill.tanggal_transfer)}</strong>
+                  <strong>
+                    {formatTanggal(selectedBill.tanggal_transfer)}
+                  </strong>
                 </div>
               </div>
 
@@ -2451,7 +2274,10 @@ export default function OwnerDashboardPage() {
                 <div className={styles.paymentProofHeading}>
                   <div>
                     <h3>Bukti Pembayaran</h3>
-                    <p>Periksa nominal dan tujuan transfer sebelum menerima pembayaran.</p>
+                    <p>
+                      Periksa nominal dan tujuan transfer sebelum menerima
+                      pembayaran.
+                    </p>
                   </div>
                   {selectedBill.bukti_pembayaran && (
                     <a
@@ -2466,7 +2292,10 @@ export default function OwnerDashboardPage() {
                 </div>
 
                 {selectedBill.bukti_pembayaran ? (
-                  String(selectedBill.bukti_pembayaran).toLowerCase().split("?")[0].endsWith(".pdf") ? (
+                  String(selectedBill.bukti_pembayaran)
+                    .toLowerCase()
+                    .split("?")[0]
+                    .endsWith(".pdf") ? (
                     <iframe
                       src={selectedBill.bukti_pembayaran}
                       title="Bukti pembayaran penghuni"
@@ -2495,7 +2324,8 @@ export default function OwnerDashboardPage() {
 
               {selectedBill.status_verifikasi === "ditolak" && (
                 <p className={styles.paymentRejectedNote}>
-                  Bukti pembayaran sebelumnya ditolak. Penghuni dapat mengunggah bukti pembayaran kembali.
+                  Bukti pembayaran sebelumnya ditolak. Penghuni dapat mengunggah
+                  bukti pembayaran kembali.
                 </p>
               )}
 
@@ -2538,7 +2368,9 @@ export default function OwnerDashboardPage() {
                       onClick={() => aksiVerifikasiPembayaran("terima")}
                       disabled={paymentActionLoading}
                     >
-                      {paymentActionLoading ? "Memproses..." : "Verifikasi Pembayaran"}
+                      {paymentActionLoading
+                        ? "Memproses..."
+                        : "Verifikasi Pembayaran"}
                     </button>
                   </>
                 )}
@@ -2589,14 +2421,9 @@ export default function OwnerDashboardPage() {
 
             <div style={headerStyle}>
               <div>
-                <span style={eyebrowStyle}>
-                  EDIT INFORMASI
-                </span>
+                <span style={eyebrowStyle}>EDIT INFORMASI</span>
 
-                <h2
-                  id="edit-title"
-                  style={titleStyle}
-                >
+                <h2 id="edit-title" style={titleStyle}>
                   Edit Tipe Kamar
                 </h2>
 
@@ -2620,13 +2447,10 @@ export default function OwnerDashboardPage() {
             <div style={bodyStyle}>
               <label style={fieldStyle}>
                 Nama Tipe Kamar
-
                 <input
                   type="text"
                   value={draft.nama}
-                  onChange={(e) =>
-                    ubahDraft("nama", e.target.value)
-                  }
+                  onChange={(e) => ubahDraft("nama", e.target.value)}
                   maxLength={100}
                   required
                   style={inputStyle}
@@ -2635,15 +2459,12 @@ export default function OwnerDashboardPage() {
 
               <label style={fieldStyle}>
                 Harga Sewa Bulanan (Rp)
-
                 <input
                   type="number"
                   min="1"
                   step="1"
                   value={draft.harga}
-                  onChange={(e) =>
-                    ubahDraft("harga", e.target.value)
-                  }
+                  onChange={(e) => ubahDraft("harga", e.target.value)}
                   required
                   style={inputStyle}
                 />
@@ -2651,13 +2472,10 @@ export default function OwnerDashboardPage() {
 
               <label style={fieldStyle}>
                 Deskripsi Kamar
-
                 <textarea
                   rows={4}
                   value={draft.deskripsi}
-                  onChange={(e) =>
-                    ubahDraft("deskripsi", e.target.value)
-                  }
+                  onChange={(e) => ubahDraft("deskripsi", e.target.value)}
                   style={{
                     ...inputStyle,
                     resize: "vertical",
@@ -2676,7 +2494,6 @@ export default function OwnerDashboardPage() {
               >
                 <label style={fieldStyle}>
                   Foto Tipe Kamar
-
                   {draft.foto?.startsWith("data:") ? (
                     <img
                       src={draft.foto}
@@ -2717,7 +2534,6 @@ export default function OwnerDashboardPage() {
                   }}
                 >
                   Ganti Foto
-
                   <input
                     type="file"
                     accept="image/*"
@@ -2808,10 +2624,7 @@ export default function OwnerDashboardPage() {
                         type="text"
                         value={item}
                         onChange={(e) =>
-                          ubahFasilitas(
-                            index,
-                            e.target.value
-                          )
+                          ubahFasilitas(index, e.target.value)
                         }
                         placeholder="Nama fasilitas"
                         style={inputStyle}
@@ -2819,9 +2632,7 @@ export default function OwnerDashboardPage() {
 
                       <button
                         type="button"
-                        onClick={() =>
-                          hapusFasilitas(index)
-                        }
+                        onClick={() => hapusFasilitas(index)}
                         aria-label={`Hapus fasilitas ${index + 1}`}
                         style={{
                           flexShrink: 0,
@@ -2854,9 +2665,9 @@ export default function OwnerDashboardPage() {
                   lineHeight: 1.7,
                 }}
               >
-                <strong>Catatan:</strong> Perubahan yang
-                diterapkan hanya berupa pratinjau lokal.
-                Data MySQL dan beranda publik belum diperbarui.
+                <strong>Catatan:</strong> Perubahan yang diterapkan hanya
+                berupa pratinjau lokal. Data MySQL dan beranda publik belum
+                diperbarui.
               </div>
 
               {pesan && (
@@ -2884,10 +2695,7 @@ export default function OwnerDashboardPage() {
                 Batal
               </button>
 
-              <button
-                type="submit"
-                style={primaryButtonStyle}
-              >
+              <button type="submit" style={primaryButtonStyle}>
                 Terapkan Pratinjau
               </button>
             </div>

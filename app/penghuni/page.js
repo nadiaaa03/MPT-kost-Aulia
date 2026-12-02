@@ -79,6 +79,7 @@ export default function DashboardPenghuniPage() {
   const router = useRouter();
   const fileInputRef = useRef(null);
   const notifWrapperRef = useRef(null);
+  const profileWrapperRef = useRef(null);
   const sudahBunyiRef = useRef(false);
 
   const [loading, setLoading] = useState(true);
@@ -93,6 +94,9 @@ export default function DashboardPenghuniPage() {
   const [permissionBannerOpen, setPermissionBannerOpen] = useState(false);
   const [soundAllowed, setSoundAllowed] = useState(false);
 
+  // State Dropdown Profil & Logout
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
   // State Upload
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -100,8 +104,9 @@ export default function DashboardPenghuniPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadFeedback, setUploadFeedback] = useState({ type: "", text: "" });
 
-  // State Pop-Up Ulasan Wajib (Siklus 3 Bulan Sekali)
+  // State Pop-Up Ulasan Wajib (Siklus 3 Bulan) & Ulasan Opsional (Dari Menu Ulasan)
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [manualReviewOpen, setManualReviewOpen] = useState(false);
   const [reviewPeriode, setReviewPeriode] = useState(null);
   const [ratings, setRatings] = useState({
     kebersihan: 0,
@@ -117,7 +122,10 @@ export default function DashboardPenghuniPage() {
   });
   const [reviewText, setReviewText] = useState("");
   const [reviewError, setReviewError] = useState("");
+  const [reviewSuccessToast, setReviewSuccessToast] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  const isAnyReviewModalOpen = reviewModalOpen || manualReviewOpen;
 
   useEffect(() => {
     const savedPref = localStorage.getItem("kost_aulia_notif_permission");
@@ -132,6 +140,7 @@ export default function DashboardPenghuniPage() {
     }
   }, []);
 
+  // Tutup dropdown notifikasi maupun menu logout saat klik di luar area masing-masing
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -140,30 +149,42 @@ export default function DashboardPenghuniPage() {
       ) {
         setNotifOpen(false);
       }
+
+      if (
+        profileWrapperRef.current &&
+        !profileWrapperRef.current.contains(event.target)
+      ) {
+        setProfileMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Kunci scroll & tahan tombol Escape saat pop-up ulasan wajib terbuka
+  // Atur scroll & tombol Escape: terkunci jika wajib, bisa ditutup jika manual
   useEffect(() => {
-    if (!reviewModalOpen) return;
+    if (!isAnyReviewModalOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const blockEscape = (e) => {
+    const handleEscape = (e) => {
       if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
+        if (reviewModalOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+        } else if (manualReviewOpen && !submittingReview) {
+          setManualReviewOpen(false);
+          setReviewError("");
+        }
       }
     };
 
-    window.addEventListener("keydown", blockEscape, true);
+    window.addEventListener("keydown", handleEscape, true);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", blockEscape, true);
+      window.removeEventListener("keydown", handleEscape, true);
     };
-  }, [reviewModalOpen]);
+  }, [isAnyReviewModalOpen, reviewModalOpen, manualReviewOpen, submittingReview]);
 
   const triggerNotifAlert = useCallback((items, allowSound) => {
     if (!items || items.length === 0) return;
@@ -239,6 +260,32 @@ export default function DashboardPenghuniPage() {
     fetchDashboard();
   }, [fetchDashboard]);
 
+  const handleOpenManualReview = () => {
+    setNotifOpen(false);
+    setProfileMenuOpen(false);
+    setReviewError("");
+    setRatings({
+      kebersihan: 0,
+      kelengkapan_fasilitas: 0,
+      pembayaran_fleksibel: 0,
+      keamanan: 0,
+    });
+    setHoverRatings({
+      kebersihan: 0,
+      kelengkapan_fasilitas: 0,
+      pembayaran_fleksibel: 0,
+      keamanan: 0,
+    });
+    setReviewText("");
+    setManualReviewOpen(true);
+  };
+
+  const handleCloseManualReview = () => {
+    if (reviewModalOpen || submittingReview) return;
+    setManualReviewOpen(false);
+    setReviewError("");
+  };
+
   const handleIzinkanNotifikasi = async () => {
     try {
       if (typeof window !== "undefined" && "Notification" in window) {
@@ -280,8 +327,8 @@ export default function DashboardPenghuniPage() {
   const handleToggleNotif = () => {
     const nextState = !notifOpen;
     setNotifOpen(nextState);
-
     if (nextState) {
+      setProfileMenuOpen(false);
       if (soundAllowed && unreadIds.length > 0) {
         playNotificationChime();
       }
@@ -304,8 +351,13 @@ export default function DashboardPenghuniPage() {
   };
 
   const handleLogout = async () => {
-    await fetch("/api/logout", { method: "POST" });
+    try {
+      await fetch("/api/logout", { method: "POST" });
+    } catch (err) {
+      console.error("Logout error:", err);
+    }
     router.replace("/login");
+    router.refresh();
   };
 
   const handleFileSelect = (file) => {
@@ -417,6 +469,8 @@ export default function DashboardPenghuniPage() {
       return;
     }
 
+    const isManualSubmit = !reviewModalOpen && manualReviewOpen;
+
     try {
       setSubmittingReview(true);
       const res = await fetch("/api/penghuni/ulasan", {
@@ -426,7 +480,10 @@ export default function DashboardPenghuniPage() {
         body: JSON.stringify({
           ...ratings,
           komentar: reviewText.trim(),
-          periode_ke: reviewPeriode,
+          periode_ke: reviewModalOpen
+            ? reviewPeriode
+            : data?.tagihan?.periode_ke || 1,
+          is_manual: isManualSubmit,
         }),
       });
 
@@ -444,7 +501,12 @@ export default function DashboardPenghuniPage() {
       });
       setReviewText("");
       setReviewModalOpen(false);
+      setManualReviewOpen(false);
       setReviewPeriode(null);
+      setReviewSuccessToast(
+        "Terima kasih! Ulasanmu berhasil dikirim ke pemilik kost."
+      );
+      setTimeout(() => setReviewSuccessToast(""), 4000);
       await fetchDashboard();
     } catch (err) {
       console.error(err);
@@ -511,6 +573,13 @@ export default function DashboardPenghuniPage() {
 
   return (
     <div className={`${styles.page} ${poppins.className}`}>
+      {/* TOAST SUKSES KIRIM ULASAN */}
+      {reviewSuccessToast && (
+        <div className={styles.reviewToast} role="status" aria-live="polite">
+          {reviewSuccessToast}
+        </div>
+      )}
+
       {/* BANNER IZIN NOTIFIKASI & SUARA DI AWAL */}
       {permissionBannerOpen && (
         <div className={styles.permissionBanner} role="dialog" aria-live="polite">
@@ -578,9 +647,13 @@ export default function DashboardPenghuniPage() {
             <a href="#profil-penghuni" className={styles.navLink}>
               Profil
             </a>
-            <Link href="/#ulasan" className={styles.navLink}>
+            <button
+              type="button"
+              onClick={handleOpenManualReview}
+              className={styles.navLinkBtn}
+            >
               Ulasan
-            </Link>
+            </button>
           </nav>
 
           <div className={styles.headerRight}>
@@ -662,28 +735,56 @@ export default function DashboardPenghuniPage() {
               )}
             </div>
 
-            <button
-              type="button"
-              className={styles.profileBtn}
-              onClick={handleLogout}
-              title="Keluar dari akun"
-              aria-label="Profil dan Logout"
+            {/* IKON PROFIL + DROPDOWN LOGOUT */}
+            <div
+              className={`${styles.profileWrapper} ${
+                profileMenuOpen ? styles.profileWrapperOpen : ""
+              }`}
+              ref={profileWrapperRef}
             >
-              <svg
-                width="36"
-                height="36"
-                viewBox="0 0 36 36"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
+              <button
+                type="button"
+                className={styles.profileBtn}
+                onClick={() => {
+                  setProfileMenuOpen((prev) => !prev);
+                  setNotifOpen(false);
+                }}
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Menu Profil Penghuni"
               >
-                <circle cx="18" cy="18" r="18" fill="#002446" />
-                <circle cx="18" cy="13.5" r="5.5" fill="#FFFFFF" />
-                <path
-                  d="M7.5 30.5C9.5 25.5 13.3 23 18 23C22.7 23 26.5 25.5 28.5 30.5"
-                  fill="#FFFFFF"
-                />
-              </svg>
-            </button>
+                <svg
+                  width="36"
+                  height="36"
+                  viewBox="0 0 36 36"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <circle cx="18" cy="18" r="18" fill="#002446" />
+                  <circle cx="18" cy="13.5" r="5.5" fill="#FFFFFF" />
+                  <path
+                    d="M7.5 30.5C9.5 25.5 13.3 23 18 23C22.7 23 26.5 25.5 28.5 30.5"
+                    fill="#FFFFFF"
+                  />
+                </svg>
+              </button>
+
+              {profileMenuOpen && (
+                <div className={styles.profileDropdown} role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.logoutPillBtn}
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleLogout();
+                    }}
+                  >
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -724,16 +825,29 @@ export default function DashboardPenghuniPage() {
                     />
                   ) : (
                     <svg
-                      width="68"
-                      height="68"
-                      viewBox="0 0 68 68"
+                      width="84"
+                      height="84"
+                      viewBox="0 0 84 84"
                       fill="none"
                       xmlns="http://www.w3.org/2000/svg"
+                      aria-hidden="true"
                     >
-                      <circle cx="34" cy="34" r="34" fill="#002446" />
-                      <circle cx="34" cy="25" r="10.5" fill="#FFFFFF" />
+                      {/* Lingkaran luar (border ring) navy */}
+                      <circle
+                        cx="42"
+                        cy="42"
+                        r="40.5"
+                        fill="#FFFFFF"
+                        stroke="#002446"
+                        strokeWidth="2.4"
+                      />
+                      {/* Lingkaran isi navy dengan sedikit jarak dari garis tepi */}
+                      <circle cx="42" cy="42" r="37.5" fill="#002446" />
+                      {/* Kepala siluet putih */}
+                      <circle cx="42" cy="30.5" r="12.5" fill="#FFFFFF" />
+                      {/* Bahu / badan siluet putih yang menempel ke lengkung bawah */}
                       <path
-                        d="M14 58C18 48.5 25 43.5 34 43.5C43 43.5 50 48.5 54 58"
+                        d="M17.5 69.5C22 57.5 30.8 51.5 42 51.5C53.2 51.5 62 57.5 66.5 69.5C60 76.2 51.5 79.5 42 79.5C32.5 79.5 24 76.2 17.5 69.5Z"
                         fill="#FFFFFF"
                       />
                     </svg>
@@ -1079,7 +1193,13 @@ export default function DashboardPenghuniPage() {
           <div className={styles.footerCol}>
             <h3>LINK</h3>
             <a href="#profil-penghuni">Profil</a>
-            <Link href="/#ulasan">Ulasan</Link>
+            <button
+              type="button"
+              onClick={handleOpenManualReview}
+              className={styles.footerLinkBtn}
+            >
+              Ulasan
+            </button>
           </div>
 
           <div className={styles.footerCol}>
@@ -1138,15 +1258,33 @@ export default function DashboardPenghuniPage() {
         </div>
       </footer>
 
-      {/* POP-UP ULASAN WAJIB (SIKLUS 3 BULAN SEKALI, TANPA BACKGROUND FOTO) */}
-      {reviewModalOpen && (
+      {/* POP-UP ULASAN (WAJIB SAAT SIKLUS 3 BULAN, BISA DI-CLOSE SAAT DIBUKA DARI MENU ULASAN) */}
+      {isAnyReviewModalOpen && (
         <div
           className={styles.reviewOverlay}
           role="dialog"
           aria-modal="true"
           aria-labelledby="review-modal-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !reviewModalOpen) {
+              handleCloseManualReview();
+            }
+          }}
         >
           <div className={styles.reviewModalWrapper}>
+            {/* Tombol Close hanya muncul apabila dibuka manual dari menu Ulasan (bukan wajib 3 bulan) */}
+            {!reviewModalOpen && (
+              <button
+                type="button"
+                className={styles.reviewCloseBtn}
+                onClick={handleCloseManualReview}
+                aria-label="Tutup form ulasan"
+                title="Tutup"
+              >
+                ×
+              </button>
+            )}
+
             <div className={styles.reviewHeader}>
               <h2 id="review-modal-title" className={styles.reviewTitle}>
                 Bagikan
@@ -1295,6 +1433,17 @@ export default function DashboardPenghuniPage() {
               )}
 
               <div className={styles.reviewSubmitRow}>
+                {!reviewModalOpen && (
+                  <button
+                    type="button"
+                    className={styles.reviewCancelBtn}
+                    onClick={handleCloseManualReview}
+                    disabled={submittingReview}
+                  >
+                    Batal
+                  </button>
+                )}
+
                 <button
                   type="submit"
                   className={styles.reviewSubmitBtn}

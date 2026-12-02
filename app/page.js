@@ -1,4 +1,3 @@
-
 import InteractiveImageAccordion from "./interactive-image-accordion";
 import SiteHeader from "./site-header";
 import Image from "next/image";
@@ -268,6 +267,7 @@ export default function Home() {
                   <h3>LINK</h3>
                   <Link href="/#beranda">Beranda</Link>
                   <Link href="/facilities">Fasilitas</Link>
+                  <Link href="/#ulasan">Ulasan</Link>
                   <Link href="/#kontak">FAQ</Link>
                 </div>
 
