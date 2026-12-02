@@ -2,8 +2,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import styles from "./page.module.css";
+import ownerStyles from "../page.module.css";
 
 function CopyIcon() {
   return (
@@ -94,6 +96,7 @@ export default function InvitationCodesPage() {
   const [message, setMessage] = useState("");
   const [confirmCode, setConfirmCode] = useState(null);
   const [updating, setUpdating] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Mengambil daftar kode undangan dari database
   async function loadCodes() {
@@ -268,46 +271,137 @@ export default function InvitationCodesPage() {
   return (
     <main className={styles.page}>
       {/* HEADER */}
-      <header className={styles.header}>
-        <Link href="/" className={styles.logoLink}>
-          <img
-            src="/image/logo-kost-aulia.png"
-            alt="Logo Kost Aulia"
-            className={styles.logo}
-          />
-        </Link>
 
-        <nav className={styles.navigation}>
+      <header className={ownerStyles.header}>
+        <div className={ownerStyles.headerInner}>
+          <Link
+            href="/owner"
+            className={ownerStyles.brand}
+            aria-label="Beranda Owner Kost Aulia"
+          >
+            <Image
+              src="/image/logo-kost-aulia.png"
+              alt="Logo Kost Aulia"
+              width={137}
+              height={81}
+              className={ownerStyles.logo}
+              priority
+            />
+          </Link>
+
+          <nav className={ownerStyles.nav}>
+            <Link href="/owner">
+              Beranda
+            </Link>
+
+            <Link
+              href="/owner/invitation-codes"
+              aria-current="page"
+            >
+              Kode Undangan
+            </Link>
+
+            <Link href="/ulasan">
+              Ulasan
+            </Link>
+          </nav>
+
+          <Link
+            href="/"
+            className={ownerStyles.backButton}
+          >
+            Beranda Publik <span>↗</span>
+          </Link>
+
+          <button
+            type="button"
+            className={ownerStyles.menuButton}
+            onClick={() => setMenuOpen(true)}
+            aria-label="Buka menu Owner"
+            aria-expanded={menuOpen}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+        </div>
+      </header>
+
+      {/* MENU MOBILE */}
+
+      {menuOpen && (
+        <button
+          type="button"
+          className={ownerStyles.menuOverlay}
+          onClick={() => setMenuOpen(false)}
+          aria-label="Tutup menu"
+        />
+      )}
+
+      <aside
+        className={`${ownerStyles.mobileMenu} ${
+          menuOpen ? ownerStyles.mobileMenuOpen : ""
+        }`}
+        aria-hidden={!menuOpen}
+        inert={!menuOpen}
+      >
+        <div className={ownerStyles.mobileMenuTop}>
+          <div className={ownerStyles.mobileMenuHead}>
+            <Image
+              src="/image/logo-kost-aulia.png"
+              alt="Kost Aulia"
+              width={137}
+              height={81}
+              className={ownerStyles.logo}
+            />
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+            >
+              ×
+            </button>
+          </div>
+
+          <h2>Menu Pemilik</h2>
+
+          <Link
+            href="/owner"
+            onClick={() => setMenuOpen(false)}
+          >
+            Beranda
+          </Link>
+
           <Link
             href="/owner/invitation-codes"
-            className={`${styles.navLink} ${styles.activeLink}`}
+            onClick={() => setMenuOpen(false)}
           >
             Kode Undangan
           </Link>
 
-          <Link href="/owner/facilities" className={styles.navLink}>
-            Fasilitas
-          </Link>
-
-          <Link href="/owner/prices" className={styles.navLink}>
-            Harga
-          </Link>
-
-          <Link href="/owner/reviews" className={styles.navLink}>
+          <Link
+            href="/ulasan"
+            onClick={() => setMenuOpen(false)}
+          >
             Ulasan
           </Link>
 
-          <Link href="/owner/payments" className={styles.navLink}>
-            Pembayaran
-          </Link>
-        </nav>
-
-        <div className={styles.headerRight}>
-          <Link href="/" className={styles.backHomeButton}>
-            Kembali ke Beranda
+          <Link
+            href="/"
+            onClick={() => setMenuOpen(false)}
+          >
+            Beranda Publik
           </Link>
         </div>
-      </header>
+
+        <div className={ownerStyles.mobileMenuBottom}>
+          <strong>Kost Aulia Gresik</strong>
+          <p>Jl. Mawar No.14, Bp. Wetan, Gresik</p>
+          <a href="https://wa.me/6281259215140">
+            0812 - 5921 - 5140
+          </a>
+        </div>
+      </aside>
 
       {/* HERO DAN FORM */}
       <section className={styles.heroSection}>
@@ -602,11 +696,48 @@ export default function InvitationCodesPage() {
 
           <div className={styles.footerColumn}>
             <h3>KONTAK</h3>
-            <a href="tel:081259215140">0812 - 5921 - 5140</a>
+            <a href="tel:081259215140">
+              0812 - 5921 - 5140
+            </a>
 
             <div className={styles.socialLinks}>
-              <a href="#" aria-label="Instagram">◎</a>
-              <a href="#" aria-label="TikTok">♪</a>
+              {/* INSTAGRAM */}
+              <a href="#" aria-label="Instagram">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="21"
+                  height="21"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle
+                    cx="17.5"
+                    cy="6.5"
+                    r="1"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
+              </a>
+
+              {/* TIKTOK */}
+              <a href="#" aria-label="TikTok">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="21"
+                  height="21"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.9 2.9 0 0 1-2.9 2.9 2.9 2.9 0 1 1 2.9-2.9c0-.23-.03-.46-.08-.68V11.5a6.35 6.35 0 1 0 3.53 5.69V9.88a8.16 8.16 0 0 0 4.77 1.53V7.96a4.85 4.85 0 0 1-1-.1Z" />
+                </svg>
+              </a>
             </div>
           </div>
 

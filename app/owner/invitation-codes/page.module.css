@@ -1,5 +1,9 @@
 
 .page {
+  --navy: #002446;
+  --cream: #f6eade;
+  --brown: #994619;
+
   min-height: 100vh;
   background: #f6ebde;
   color: #002446;
@@ -995,4 +999,64 @@
   .codeCard:hover {
     transform: none;
   }
+}
+
+/* =========================================
+   REVISI FOOTER - KODE UNDANGAN
+========================================= */
+
+.footer {
+  background: #1b314b;
+  color: #ffffff;
+}
+
+.footerColumn h3,
+.footerColumn h4 {
+  color: #f6eade !important;
+  font-weight: 700;
+}
+
+.footerColumn a,
+.footerColumn p {
+  color: #e4eaf0 !important;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.footerColumn a:hover {
+  color: #e9bd9a !important;
+}
+
+.footerBrand p {
+  color: #e4eaf0;
+}
+
+/* Ikon media sosial */
+
+.socialLinks {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 5px;
+}
+
+.socialLinks a {
+  width: 41px;
+  height: 41px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.socialLinks a:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.socialLinks svg {
+  display: block;
+  width: 20px;
+  height: 20px;
 }

@@ -971,13 +971,7 @@ export default function OwnerDashboardPage() {
           <div className={styles.heroOverlay} />
 
           <div className={styles.heroContent}>
-            <span className={styles.eyebrow}>
-              OWNER DASHBOARD
-              <br />
-              PANEL PEMILIK · KOST AULIA GRESIK
-            </span>
-
-            <h1>Manajemen Kost</h1>
+<h1>Manajemen Kost</h1>
 
             <p className={styles.heroSubtitle}>
               Pantau kamar, kelola informasi hunian,
@@ -1345,23 +1339,28 @@ export default function OwnerDashboardPage() {
                 {fotoGalat && (
                   <p role="alert">{fotoGalat}</p>
                 )}
-              </div>
-            </section>
-          </div>
-        </section>
+                </div>
+              </section>
+            </div>
+          </section>
+        </main>
 
         {/* FOOTER */}
 
         <footer className={styles.footer}>
           <div className={styles.footerInner}>
             <div className={styles.footerBrand}>
-              <Link href="/owner">
+              <Link
+                href="/owner"
+                className={styles.footerLogoWrap}
+                aria-label="Kembali ke Beranda Owner"
+              >
                 <Image
                   src="/image/logo-kost-aulia.png"
                   alt="Logo Kost Aulia"
                   width={137}
                   height={81}
-                  className={styles.logo}
+                  className={styles.footerLogo}
                 />
               </Link>
 
@@ -1414,7 +1413,6 @@ export default function OwnerDashboardPage() {
                 <br />
                 Bp. Wetan, Gresik
               </p>
-
               <a
                 href={MAPS}
                 target="_blank"
@@ -1429,7 +1427,6 @@ export default function OwnerDashboardPage() {
             © Kost Aulia — Panel Pemilik
           </div>
         </footer>
-      </main>
 
       {/* =====================================
           MODAL 1: GRID PINTU KAMAR
