@@ -1,46 +1,37 @@
 import { NextResponse } from "next/server";
-import { put, del } from "@vercel/blob";
+import { put } from "@vercel/blob";
 import { randomBytes } from "crypto";
 import db from "@/lib/db";
 import { wajibRole } from "@/lib/auth";
 
-const ALLOWED_TYPES = new Map([
-  ["image/jpeg", ".jpg"],
-  ["image/png", ".png"],
-  ["image/webp", ".webp"],
-  ["application/pdf", ".pdf"],
-]);
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_TYPES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const MIME_TO_EXT = {
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "application/pdf": ".pdf",
+};
 
 export async function POST(request) {
   const { user, error } = wajibRole(request, ["penghuni"]);
   if (error) return error;
 
-  let connection;
-  let transaction = false;
-  let uploadedUrl = null;
+  let conn;
+  let inTransaction = false;
 
   try {
     const formData = await request.formData();
     const file = formData.get("bukti");
-    const idTagihan = Number(formData.get("id_tagihan"));
-    const tanggalTransferRaw = String(formData.get("tanggal_transfer") || "").trim();
-    let tanggalTransfer = null;
-
-    if (tanggalTransferRaw) {
-      const parsedDate = new Date(`${tanggalTransferRaw}T00:00:00Z`);
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(tanggalTransferRaw) ||
-        Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== tanggalTransferRaw
-      ) {
-        return NextResponse.json(
-          { success: false, message: "Tanggal transfer harus menggunakan format YYYY-MM-DD yang valid." },
-          { status: 400 }
-        );
-      }
-      tanggalTransfer = tanggalTransferRaw;
-    }
+    const idTagihanRaw = formData.get("id_tagihan");
 
     if (!file || typeof file === "string") {
       return NextResponse.json(
@@ -49,20 +40,24 @@ export async function POST(request) {
       );
     }
 
-    if (!ALLOWED_TYPES.has(file.type)) {
+    if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json(
-        { success: false, message: "Format file harus JPG, PNG, WEBP, atau PDF." },
+        {
+          success: false,
+          message: "Format file harus JPG, PNG, WEBP, atau PDF.",
+        },
         { status: 400 }
       );
     }
 
-    if (!file.size || file.size > MAX_FILE_SIZE) {
+    if (file.size > MAX_FILE_SIZE) {
       return NextResponse.json(
-        { success: false, message: "Ukuran file harus lebih dari 0 dan maksimal 5 MB." },
+        { success: false, message: "Ukuran file maksimal 5 MB." },
         { status: 400 }
       );
     }
 
+    const idTagihan = Number(idTagihanRaw);
     if (!Number.isInteger(idTagihan) || idTagihan <= 0) {
       return NextResponse.json(
         { success: false, message: "ID tagihan tidak valid." },
@@ -70,11 +65,13 @@ export async function POST(request) {
       );
     }
 
-    connection = await db.getConnection();
-    const [tagihanRows] = await connection.query(
+    conn = await db.getConnection();
+
+    // Validasi kepemilikan tagihan oleh penghuni yang sedang login
+    const [tagihanRows] = await conn.query(
       `SELECT t.id_tagihan, t.nominal, t.status_tagihan
        FROM tagihan t
-       INNER JOIN sewa_kamar sk ON sk.id_sewa = t.id_sewa
+       JOIN sewa_kamar sk ON t.id_sewa = sk.id_sewa
        WHERE t.id_tagihan = ? AND sk.id_user = ?
        LIMIT 1`,
       [idTagihan, user.id_user]
@@ -82,12 +79,16 @@ export async function POST(request) {
 
     if (tagihanRows.length === 0) {
       return NextResponse.json(
-        { success: false, message: "Tagihan tidak ditemukan atau bukan milik Anda." },
+        {
+          success: false,
+          message: "Tagihan tidak ditemukan atau bukan milik Anda.",
+        },
         { status: 404 }
       );
     }
 
     const tagihan = tagihanRows[0];
+
     if (tagihan.status_tagihan === "lunas") {
       return NextResponse.json(
         { success: false, message: "Tagihan ini sudah berstatus lunas." },
@@ -95,78 +96,44 @@ export async function POST(request) {
       );
     }
 
-    if (tagihan.status_tagihan === "menunggu_verifikasi") {
-      return NextResponse.json(
-        { success: false, message: "Bukti pembayaran sebelumnya masih menunggu verifikasi pemilik." },
-        { status: 409 }
-      );
-    }
+    // Ambil ekstensi aman tanpa modul 'path'
+    const ext = MIME_TO_EXT[file.type] || ".jpg";
+    const blobFileName = `bukti/b_${idTagihan}_${randomBytes(4).toString("hex")}${ext}`;
 
-    const extension = ALLOWED_TYPES.get(file.type);
-    const safeName = `bukti-${idTagihan}-${randomBytes(8).toString("hex")}${extension}`;
-    const uploadDir = path.join(
-      process.cwd(),
-      "public",
-      "uploads",
-      "bukti"
-    );
+    // Upload ke Vercel Blob
+    const blob = await put(blobFileName, file, {
+      access: "public",
+    });
 
-await writeFile(
-  path.join(uploadDir, safeFileName),
-  buffer
-);
+    const fileUrl = blob.url;
 
-const fileUrl = `/uploads/bukti/${safeFileName}`;
+    await conn.beginTransaction();
+    inTransaction = true;
 
-    await connection.beginTransaction();
-    transaction = true;
-
-    // Kunci ulang status tagihan untuk mencegah dua upload bersamaan.
-    const [lockedRows] = await connection.query(
-      `SELECT status_tagihan, nominal
-       FROM tagihan
-       WHERE id_tagihan = ?
-       FOR UPDATE`,
-      [idTagihan]
-    );
-
-    if (
-      lockedRows.length === 0 ||
-      lockedRows[0].status_tagihan !== "belum_bayar"
-    ) {
-      await connection.rollback();
-      transaction = false;
-      await del(uploadedUrl);
-      uploadedUrl = null;
-      return NextResponse.json(
-        { success: false, message: "Status tagihan berubah. Muat ulang halaman sebelum mencoba lagi." },
-        { status: 409 }
-      );
-    }
-
-    await connection.query(
+    await conn.query(
       `INSERT INTO pembayaran
        (id_tagihan, nominal_dibayar, tanggal_transfer, bukti_pembayaran, status_verifikasi)
-       VALUES (?, ?, COALESCE(?, CURDATE()), ?, 'menunggu')`,
-      [idTagihan, Number(lockedRows[0].nominal), tanggalTransfer, uploadedUrl]
+       VALUES (?, ?, CURDATE(), ?, 'menunggu')`,
+      [idTagihan, tagihan.nominal, fileUrl]
     );
 
-    await connection.query(
+    await conn.query(
       `UPDATE tagihan
        SET status_tagihan = 'menunggu_verifikasi'
        WHERE id_tagihan = ?`,
       [idTagihan]
     );
 
-    await connection.commit();
-    transaction = false;
+    await conn.commit();
+    inTransaction = false;
 
     return NextResponse.json(
       {
         success: true,
-        message: "Bukti pembayaran berhasil diunggah. Menunggu verifikasi pemilik.",
+        message:
+          "Bukti pembayaran berhasil diunggah. Menunggu verifikasi pemilik.",
         data: {
-          bukti_pembayaran: uploadedUrl,
+          bukti_pembayaran: fileUrl,
           status_tagihan: "menunggu_verifikasi",
           status_verifikasi: "menunggu",
         },
@@ -174,14 +141,11 @@ const fileUrl = `/uploads/bukti/${safeFileName}`;
       { status: 201 }
     );
   } catch (err) {
-    if (connection && transaction) {
-      try { await connection.rollback(); } catch (rollbackError) {
-        console.error("ROLLBACK UPLOAD ERROR:", rollbackError);
-      }
-    }
-    if (uploadedUrl) {
-      try { await del(uploadedUrl); } catch (deleteError) {
-        console.error("BLOB CLEANUP ERROR:", deleteError);
+    if (conn && inTransaction) {
+      try {
+        await conn.rollback();
+      } catch (rbErr) {
+        console.error("ROLLBACK ERROR:", rbErr);
       }
     }
     console.error("UPLOAD PEMBAYARAN ERROR:", err);
@@ -193,6 +157,8 @@ const fileUrl = `/uploads/bukti/${safeFileName}`;
       { status: 500 }
     );
   } finally {
-    if (connection) connection.release();
+    if (conn) {
+      conn.release();
+    }
   }
 }

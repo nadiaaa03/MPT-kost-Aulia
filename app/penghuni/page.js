@@ -100,6 +100,25 @@ export default function DashboardPenghuniPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadFeedback, setUploadFeedback] = useState({ type: "", text: "" });
 
+  // State Pop-Up Ulasan Wajib (Siklus 3 Bulan Sekali)
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewPeriode, setReviewPeriode] = useState(null);
+  const [ratings, setRatings] = useState({
+    kebersihan: 0,
+    kelengkapan_fasilitas: 0,
+    pembayaran_fleksibel: 0,
+    keamanan: 0,
+  });
+  const [hoverRatings, setHoverRatings] = useState({
+    kebersihan: 0,
+    kelengkapan_fasilitas: 0,
+    pembayaran_fleksibel: 0,
+    keamanan: 0,
+  });
+  const [reviewText, setReviewText] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+
   useEffect(() => {
     const savedPref = localStorage.getItem("kost_aulia_notif_permission");
     if (savedPref === "granted") {
@@ -125,6 +144,26 @@ export default function DashboardPenghuniPage() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Kunci scroll & tahan tombol Escape saat pop-up ulasan wajib terbuka
+  useEffect(() => {
+    if (!reviewModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const blockEscape = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    window.addEventListener("keydown", blockEscape, true);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", blockEscape, true);
+    };
+  }, [reviewModalOpen]);
 
   const triggerNotifAlert = useCallback((items, allowSound) => {
     if (!items || items.length === 0) return;
@@ -177,6 +216,14 @@ export default function DashboardPenghuniPage() {
       setData(json.data);
       const items = json.data.notifikasi || [];
       setNotifList(items);
+
+      if (json.data.wajibUlasan && json.data.periodeUlasan) {
+        setReviewPeriode(json.data.periodeUlasan);
+        setReviewModalOpen(true);
+      } else {
+        setReviewModalOpen(false);
+        setReviewPeriode(null);
+      }
 
       const savedPref = localStorage.getItem("kost_aulia_notif_permission");
       triggerNotifAlert(items, savedPref === "granted");
@@ -346,6 +393,64 @@ export default function DashboardPenghuniPage() {
       });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    setReviewError("");
+
+    if (
+      !ratings.kebersihan ||
+      !ratings.kelengkapan_fasilitas ||
+      !ratings.pembayaran_fleksibel ||
+      !ratings.keamanan
+    ) {
+      setReviewError(
+        "Silakan pilih rating bintang untuk semua kategori terlebih dahulu."
+      );
+      return;
+    }
+
+    if (!reviewText.trim()) {
+      setReviewError("Silakan tuliskan pengalamanmu tinggal di Kost Aulia.");
+      return;
+    }
+
+    try {
+      setSubmittingReview(true);
+      const res = await fetch("/api/penghuni/ulasan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          ...ratings,
+          komentar: reviewText.trim(),
+          periode_ke: reviewPeriode,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setReviewError(json.message || "Gagal mengirim ulasan.");
+        return;
+      }
+
+      setRatings({
+        kebersihan: 0,
+        kelengkapan_fasilitas: 0,
+        pembayaran_fleksibel: 0,
+        keamanan: 0,
+      });
+      setReviewText("");
+      setReviewModalOpen(false);
+      setReviewPeriode(null);
+      await fetchDashboard();
+    } catch (err) {
+      console.error(err);
+      setReviewError("Terjadi kesalahan jaringan saat mengirim ulasan.");
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -1032,6 +1137,176 @@ export default function DashboardPenghuniPage() {
           </div>
         </div>
       </footer>
+
+      {/* POP-UP ULASAN WAJIB (SIKLUS 3 BULAN SEKALI, TANPA BACKGROUND FOTO) */}
+      {reviewModalOpen && (
+        <div
+          className={styles.reviewOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="review-modal-title"
+        >
+          <div className={styles.reviewModalWrapper}>
+            <div className={styles.reviewHeader}>
+              <h2 id="review-modal-title" className={styles.reviewTitle}>
+                Bagikan
+                <span
+                  className={`${styles.reviewTitleScript} ${caveat.className}`}
+                >
+                  Pengalamanmu
+                </span>
+              </h2>
+              <p className={styles.reviewSubtitle}>
+                Setiap tempat punya ceritanya sendiri. Lihat pengalaman dan kesan
+                tinggal di Kost Aulia.
+              </p>
+            </div>
+
+            <form onSubmit={handleReviewSubmit} className={styles.reviewCard}>
+              <div className={styles.ratingGrid}>
+                {/* Kolom Kiri */}
+                <div className={styles.ratingColumn}>
+                  {[
+                    { key: "kebersihan", label: "Kebersihan" },
+                    {
+                      key: "kelengkapan_fasilitas",
+                      label: "Kelengkapan Fasilitas",
+                    },
+                  ].map((item) => (
+                    <div key={item.key} className={styles.ratingRow}>
+                      <span className={styles.ratingLabel}>{item.label}</span>
+                      <div className={styles.starGroup}>
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const active =
+                            star <=
+                            (hoverRatings[item.key] || ratings[item.key]);
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              className={styles.starBtn}
+                              aria-label={`${item.label} ${star} bintang`}
+                              onMouseEnter={() =>
+                                setHoverRatings((prev) => ({
+                                  ...prev,
+                                  [item.key]: star,
+                                }))
+                              }
+                              onMouseLeave={() =>
+                                setHoverRatings((prev) => ({
+                                  ...prev,
+                                  [item.key]: 0,
+                                }))
+                              }
+                              onClick={() =>
+                                setRatings((prev) => ({
+                                  ...prev,
+                                  [item.key]: star,
+                                }))
+                              }
+                            >
+                              <svg
+                                width="22"
+                                height="22"
+                                viewBox="0 0 24 24"
+                                fill={active ? "#FFD21E" : "#E2E5E9"}
+                              >
+                                <path d="M12 2.4l2.85 5.78 6.38.93-4.61 4.5 1.09 6.35L12 16.96l-5.71 3 1.09-6.35-4.61-4.5 6.38-.93L12 2.4z" />
+                              </svg>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className={styles.ratingDivider} aria-hidden="true" />
+
+                {/* Kolom Kanan */}
+                <div className={styles.ratingColumn}>
+                  {[
+                    {
+                      key: "pembayaran_fleksibel",
+                      label: "Pembayaran Fleksibel",
+                    },
+                    { key: "keamanan", label: "Keamanan" },
+                  ].map((item) => (
+                    <div key={item.key} className={styles.ratingRow}>
+                      <span className={styles.ratingLabel}>{item.label}</span>
+                      <div className={styles.starGroup}>
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const active =
+                            star <=
+                            (hoverRatings[item.key] || ratings[item.key]);
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              className={styles.starBtn}
+                              aria-label={`${item.label} ${star} bintang`}
+                              onMouseEnter={() =>
+                                setHoverRatings((prev) => ({
+                                  ...prev,
+                                  [item.key]: star,
+                                }))
+                              }
+                              onMouseLeave={() =>
+                                setHoverRatings((prev) => ({
+                                  ...prev,
+                                  [item.key]: 0,
+                                }))
+                              }
+                              onClick={() =>
+                                setRatings((prev) => ({
+                                  ...prev,
+                                  [item.key]: star,
+                                }))
+                              }
+                            >
+                              <svg
+                                width="22"
+                                height="22"
+                                viewBox="0 0 24 24"
+                                fill={active ? "#FFD21E" : "#E2E5E9"}
+                              >
+                                <path d="M12 2.4l2.85 5.78 6.38.93-4.61 4.5 1.09 6.35L12 16.96l-5.71 3 1.09-6.35-4.61-4.5 6.38-.93L12 2.4z" />
+                              </svg>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <textarea
+                className={styles.reviewTextarea}
+                placeholder="Bagikan Pengalamanmu di Kost Aulia!"
+                rows={5}
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                required
+              />
+
+              {reviewError && (
+                <p className={styles.reviewErrorText}>{reviewError}</p>
+              )}
+
+              <div className={styles.reviewSubmitRow}>
+                <button
+                  type="submit"
+                  className={styles.reviewSubmitBtn}
+                  disabled={submittingReview}
+                >
+                  {submittingReview ? "Mengirim..." : "Submit"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

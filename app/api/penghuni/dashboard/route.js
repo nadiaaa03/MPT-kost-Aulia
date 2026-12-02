@@ -26,7 +26,7 @@ export async function GET(request) {
   const { user, error } = wajibRole(request, ["penghuni"]);
   if (error) return error;
 
-  try {
+try {
     const [userRows] = await db.query(
       `SELECT id_user, nama,
       gmail,
@@ -58,6 +58,8 @@ export async function GET(request) {
     let roomAktif = null;
     let tagihanAktif = null;
     const notifikasi = [];
+    let wajibUlasan = false;
+    let periodeUlasan = null;
 
     if (sewaAktif) {
       const roomKeyVal =
@@ -69,12 +71,14 @@ export async function GET(request) {
 
       if (roomKeyVal !== null) {
         const [allRooms] = await db.query(`SELECT * FROM rooms`);
-        roomAktif = allRooms.find((room) =>
-          String(room.id_room) === String(roomKeyVal) ||
-          String(room.id_kamar) === String(roomKeyVal) ||
-          String(room.id) === String(roomKeyVal) ||
-          String(room.nomor_kamar) === String(roomKeyVal)
-        ) || null;
+        roomAktif =
+          allRooms.find(
+            (room) =>
+              String(room.id_room) === String(roomKeyVal) ||
+              String(room.id_kamar) === String(roomKeyVal) ||
+              String(room.id) === String(roomKeyVal) ||
+              String(room.nomor_kamar) === String(roomKeyVal)
+          ) || null;
       }
 
       const [tagihanRows] = await db.query(
@@ -114,13 +118,49 @@ export async function GET(request) {
           tanggal_jatuh_tempo: latestTagihan.tanggal_jatuh_tempo_format,
           nominal: Number(latestTagihan.nominal),
           id_pembayaran: latestPayment?.id_pembayaran ?? null,
-          nominal_dibayar: latestPayment?.nominal_dibayar == null
-            ? null
-            : Number(latestPayment.nominal_dibayar),
+          nominal_dibayar:
+            latestPayment?.nominal_dibayar == null
+              ? null
+              : Number(latestPayment.nominal_dibayar),
           tanggal_transfer: latestPayment?.tanggal_transfer ?? null,
           status_verifikasi: latestPayment?.status_verifikasi ?? null,
           bukti_pembayaran: latestPayment?.bukti_pembayaran ?? null,
         };
+      }
+
+      // Cek kewajiban ulasan setiap kelipatan pembayaran ke-3 (siklus 3 bulan sekali)
+      const [countRows] = await db.query(
+        `SELECT 
+          COUNT(*) AS total_bayar,
+          MAX(periode_ke) AS periode_terakhir
+         FROM tagihan
+         WHERE id_sewa = ?
+           AND status_tagihan IN ('lunas', 'menunggu_verifikasi')`,
+        [sewaAktif.id_sewa]
+      );
+
+      const totalBayar = Number(countRows[0]?.total_bayar || 0);
+      const periodeTerakhir = Number(countRows[0]?.periode_terakhir || totalBayar);
+      const siklusAktif = periodeTerakhir > 0 ? periodeTerakhir : totalBayar;
+
+      if (
+        tagihanAktif &&
+        ["menunggu_verifikasi", "lunas"].includes(tagihanAktif.status_tagihan) &&
+        siklusAktif > 0 &&
+        siklusAktif % 3 === 0
+      ) {
+        const [ulasanRows] = await db.query(
+          `SELECT id_ulasan 
+           FROM ulasan 
+           WHERE id_sewa = ? AND periode_ke = ? 
+           LIMIT 1`,
+          [sewaAktif.id_sewa, siklusAktif]
+        );
+
+        if (ulasanRows.length === 0) {
+          wajibUlasan = true;
+          periodeUlasan = siklusAktif;
+        }
       }
 
       const now = new Date();
@@ -177,6 +217,8 @@ export async function GET(request) {
           : null,
         tagihan: tagihanAktif,
         notifikasi,
+        wajibUlasan,
+        periodeUlasan,
       },
     });
   } catch (err) {
